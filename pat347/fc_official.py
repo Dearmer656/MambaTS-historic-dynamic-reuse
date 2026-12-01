@@ -262,7 +262,7 @@ def train_rkr(series, eps, H, seed=0, log=print):
     with torch.no_grad():
         for di, name in enumerate(names):
             idx = (Q[:, 0] == di).nonzero()[:, 0]
-            parts = [build(series[name], Q[i:i + CH, 1], Q[i:i + CH, 2], H) for i in idx.split(CH)]
+            parts = [build(series[name], Q[ii, 1], Q[ii, 2], H) for ii in idx.split(CH)]
             specs[di] = (idx, {k: torch.cat([p_[k] for p_ in parts]) for k in parts[0]})
     N = len(Q)
     z = torch.zeros(N, 2 * J + N_SHAPE, NZ, device=dev)
