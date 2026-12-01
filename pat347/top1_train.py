@@ -1,0 +1,99 @@
+"""PAT-347 step 1: train / test one arm of the top-1 model on a cached dataset (pat347/top1_cache.py).
+Recipe (= PAT-347 ETTm1 = Timer-XL official ETTh1 script): Adam lr 1e-4, type1 decay, batch 32 origins (x all channels), 10 epochs,
+early stopping patience 3 on validation MSE, dropout 0.1, seed 2021. Checkpoint after every epoch + best.
+Test: per-origin MSE (mean over channels x 96 steps) of the model; for arm full also with D permuted within (channel, candidate type)
+across test origins (seed 0); plus A = V directly and the FreshCast r reference. Saves OUT/{arm}_{pos}.npz.
+usage: python -m pat347.top1_train CACHE_NPZ ARM POS OUT_DIR"""
+import os
+import random
+import sys
+import time
+
+import numpy as np
+import torch
+
+from pat347.top1_model import Top1
+
+EPOCHS, BS, LR, PATIENCE, SEED = 10, 32, 1e-4, 3, 2021
+
+
+def load(npz, split, dev):
+    z = np.load(npz)
+    g = {k: torch.as_tensor(z[f'{split}_{k}'], device=dev) for k in ('X', 'R', 'V', 'Y', 'typ')}
+    g['D'] = g['X'] - g['R']
+    return g
+
+
+def shuffle_D(g, seed=0):
+    """D permuted across origins inside every (channel, candidate type) group; returns D' and the fraction of moved cells."""
+    rng = np.random.default_rng(seed)
+    typ = g['typ'].cpu().numpy()
+    N, C = typ.shape
+    src = np.tile(np.arange(N)[:, None], (1, C))
+    for c in range(C):
+        for k in range(3):
+            idx = np.nonzero(typ[:, c] == k)[0]
+            src[idx, c] = idx[rng.permutation(len(idx))]
+    moved = float((src != np.arange(N)[:, None]).mean())
+    s = torch.as_tensor(src, device=g['D'].device)
+    return g['D'][s, torch.arange(C, device=s.device)[None]], moved
+
+
+@torch.no_grad()
+def per_origin(model, g, D=None, bs=256):
+    model.eval()
+    D = g['D'] if D is None else D
+    out = [((model(D[i:i + bs], g['V'][i:i + bs], g['X'][i:i + bs]) - g['Y'][i:i + bs]) ** 2).mean((1, 2))
+           for i in range(0, len(g['Y']), bs)]
+    return torch.cat(out).cpu().numpy()
+
+
+def main(npz, arm, pos, out):
+    random.seed(SEED); np.random.seed(SEED); torch.manual_seed(SEED)
+    dev = 'cuda'
+    os.makedirs(out, exist_ok=True)
+    ck = f'{out}/ckpt_{arm}_{pos}'
+    os.makedirs(ck, exist_ok=True)
+    tr, va, te = (load(npz, s, dev) for s in ('train', 'val', 'test'))
+    model = Top1(arm, pos).to(dev)
+    print(f'arm {arm} pos {pos} params {sum(p.numel() for p in model.parameters())} | train {len(tr["Y"])} val {len(va["Y"])} '
+          f'test {len(te["Y"])} origins x {tr["Y"].shape[1]} channels', flush=True)
+    opt = torch.optim.Adam(model.parameters(), lr=LR)
+    best, bad, t0 = float('inf'), 0, time.time()
+    gen = torch.Generator(device='cpu').manual_seed(SEED)
+    for ep in range(EPOCHS):
+        model.train()
+        perm = torch.randperm(len(tr['Y']), generator=gen).to(dev)
+        tot, n = 0.0, 0
+        for i in range(0, len(perm), BS):
+            b = perm[i:i + BS]
+            loss = ((model(tr['D'][b], tr['V'][b], tr['X'][b]) - tr['Y'][b]) ** 2).mean()
+            opt.zero_grad(); loss.backward(); opt.step()
+            tot += float(loss) * len(b); n += len(b)
+        v = float(per_origin(model, va).mean())
+        torch.save(model.state_dict(), f'{ck}/ep{ep + 1}.pth')
+        print(f'epoch {ep + 1} train {tot / n:.5f} val {v:.5f} lr {opt.param_groups[0]["lr"]:.1e} ({time.time() - t0:.0f}s)', flush=True)
+        if v < best:
+            best, bad = v, 0
+            torch.save(model.state_dict(), f'{ck}/checkpoint.pth')
+        else:
+            bad += 1
+            if bad >= PATIENCE:
+                print('early stopping'); break
+        for gpar in opt.param_groups:                                           # Timer-XL type1: lr * 0.1 ** epoch
+            gpar['lr'] = LR * 0.1 ** (ep + 1)
+    model.load_state_dict(torch.load(f'{ck}/checkpoint.pth'))
+    res = dict(model=per_origin(model, te),
+               A=((te['V'] - te['Y']) ** 2).mean((1, 2)).cpu().numpy(),
+               r=((torch.as_tensor(np.load(npz)['test_r'], device=dev) - te['Y']) ** 2).mean((1, 2)).cpu().numpy())
+    if arm == 'full':
+        Ds, moved = shuffle_D(te)
+        assert moved >= 0.99, moved
+        res['shuf'] = per_origin(model, te, Ds)
+        print(f'shuffle moved {moved:.4f}')
+    np.savez(f'{out}/{arm}_{pos}.npz', **res)
+    print(' | '.join(f'{k} {v.mean():.5f}' for k, v in res.items()), f'best val {best:.5f}', flush=True)
+
+
+if __name__ == '__main__':
+    main(*sys.argv[1:5])
