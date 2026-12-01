@@ -285,6 +285,10 @@ class Exp_Forecast(Exp_Basic):
             trues = trues[:, :, -1]
         mae, mse, rmse, mape, mspe, smape = metric(preds, trues)
         print('mse:{}, mae:{}'.format(mse, mae))
+        if getattr(self.args, 'err_dir', ''):                              # PAT-347: per-window errors for paired bootstrap
+            os.makedirs(self.args.err_dir, exist_ok=True)
+            np.savez(os.path.join(self.args.err_dir, f'{self.args.model_id}_H{self.args.test_pred_len}.npz'),
+                     mse=((preds - trues) ** 2).mean((1, 2)), mae=np.abs(preds - trues).mean((1, 2)))
         f = open("result_long_term_forecast.txt", 'a')
         f.write(setting + "  \n")
         f.write('mse:{}, mae:{}'.format(mse, mae))

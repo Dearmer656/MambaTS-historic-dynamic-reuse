@@ -47,7 +47,10 @@ if __name__ == '__main__':
     parser.add_argument('--output_attention', action='store_true', help='output attention', default=False)
     parser.add_argument('--visualize', action='store_true', help='visualize', default=False)
     parser.add_argument('--flash_attention', action='store_true', help='flash attention', default=False)
-    parser.add_argument('--pos', type=str, default='rope', help='TimeAttention q/k transform: rope | nope | path | rope_path (PAT-317)')
+    parser.add_argument('--pos', type=str, default='rope', help='TimeAttention q/k transform: rope | nope | path | rope_path (PAT-317) | lie (PAT-347)')
+    parser.add_argument('--residual', action='store_true', default=False, help='PAT-347: retrieval + residual arm (data RetrResidual)')
+    parser.add_argument('--retr_params', type=str, default='', help='PAT-347: per-channel retriever parameters (npz from pat347.select)')
+    parser.add_argument('--err_dir', type=str, default='', help='PAT-347: save per-test-window MSE/MAE here')
 
     # adaptation
     parser.add_argument('--adaptation', action='store_true', help='adaptation', default=False)
@@ -127,7 +130,10 @@ if __name__ == '__main__':
                                 rank=rank)
         torch.cuda.set_device(local_rank)
     
-    if args.task_name == 'forecast':
+    if args.residual:
+        from pat347.exp_residual import Exp_Residual
+        Exp = Exp_Residual
+    elif args.task_name == 'forecast':
         Exp = Exp_Forecast
     else:
         Exp = Exp_Forecast

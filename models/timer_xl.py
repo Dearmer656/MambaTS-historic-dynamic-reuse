@@ -44,6 +44,31 @@ class Model(nn.Module):
         )
         self.head = nn.Linear(configs.d_model, configs.output_token_len)
         self.use_norm = configs.use_norm
+        self.residual = getattr(configs, 'residual', False)
+        if self.residual:                                                  # PAT-347: retrieval tokens R, own embedding
+            self.r_embedding = nn.Linear(self.input_token_len, configs.d_model)
+
+    def forecast_residual(self, x, R):
+        """PAT-347. x [B, L, C] lookback, R [B, HR, C] retrieval forecast (HR = multiple of the token length).
+        Per variable the token stream is the L/P lookback tokens followed by the HR/P retrieval tokens (causal mask as official).
+        Output at the retrieval positions: y_hat = R + head(h) (in the lookback-normalised space), [B, HR, C]."""
+        assert self.use_norm
+        means = x.mean(1, keepdim=True).detach()
+        x = x - means
+        stdev = torch.sqrt(torch.var(x, dim=1, keepdim=True, unbiased=False) + 1e-5)
+        x = x / stdev
+        Rn = (R - means) / stdev
+        B, _, C = x.shape
+        P = self.input_token_len
+        xt = x.permute(0, 2, 1).unfold(-1, P, P)                          # [B, C, Nx, P]
+        rt = Rn.permute(0, 2, 1).unfold(-1, P, P)                         # [B, C, Nr, P]
+        Nx, Nr = xt.shape[2], rt.shape[2]
+        emb = torch.cat([self.embedding(xt), self.r_embedding(rt)], 2)    # [B, C, Nx + Nr, D]
+        N = Nx + Nr
+        h, _ = self.blocks(emb.reshape(B, C * N, -1), n_vars=C, n_tokens=N)
+        out = self.head(h.reshape(B, C, N, -1)[:, :, Nx:])                # [B, C, Nr, P_out]
+        out = out.reshape(B, C, -1).permute(0, 2, 1)                      # [B, HR, C]
+        return (Rn + out) * stdev + means
 
     def forecast(self, x, x_mark, y_mark):
         if self.use_norm:
@@ -77,5 +102,7 @@ class Model(nn.Module):
             return dec_out, attns
         return dec_out
 
-    def forward(self, x, x_mark, y_mark):
+    def forward(self, x, x_mark, y_mark, R=None):
+        if R is not None:
+            return self.forecast_residual(x, R)
         return self.forecast(x, x_mark, y_mark)

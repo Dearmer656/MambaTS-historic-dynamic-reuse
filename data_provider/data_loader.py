@@ -686,3 +686,62 @@ class UTSD_Npy(Dataset):
 
     def __len__(self):
         return self.n_window_list[-1]
+
+
+MIN_ORIGIN, HMAX_RES = 2048, 768                                           # PAT-347: shared origin set t >= 2048 (full retrieval memory)
+
+
+class RetrDirect(MultivariateDatasetBenchmark):
+    """PAT-347 direct arm: the official MultivariateDatasetBenchmark restricted to forecast origins t >= MIN_ORIGIN
+    (t = absolute index of the first step after the lookback). Only the train split loses origins."""
+    def __init__(self, *a, **kw):
+        super().__init__(*a, **kw)
+        self.b1 = self._b1s[self.set_type]
+        self.idx0 = max(0, MIN_ORIGIN - self.seq_len - self.b1)
+
+    def __read_data__(self):
+        super().__read_data__()
+        # recompute the borders exactly as the parent did (no attribute is stored there)
+        dataset_file_path = os.path.join(self.root_path, self.data_path)
+        T = len(pd.read_csv(dataset_file_path, usecols=[0]))
+        if self.data_type in ('ETTh', 'ETTh1', 'ETTh2'):
+            b1s = [0, 12 * 30 * 24 - self.seq_len, 12 * 30 * 24 + 4 * 30 * 24 - self.seq_len]
+            b2s = [12 * 30 * 24, 12 * 30 * 24 + 4 * 30 * 24, 12 * 30 * 24 + 8 * 30 * 24]
+        elif self.data_type in ('ETTm', 'ETTm1', 'ETTm2'):
+            b1s = [0, 12 * 30 * 24 * 4 - self.seq_len, 12 * 30 * 24 * 4 + 4 * 30 * 24 * 4 - self.seq_len]
+            b2s = [12 * 30 * 24 * 4, 12 * 30 * 24 * 4 + 4 * 30 * 24 * 4, 12 * 30 * 24 * 4 + 8 * 30 * 24 * 4]
+        else:
+            num_train, num_test = int(T * 0.7), int(T * 0.2)
+            num_vali = T - num_train - num_test
+            b1s = [0, num_train - self.seq_len, T - num_test - self.seq_len]
+            b2s = [num_train, num_train + num_vali, T]
+        self._b1s, self._b2s = b1s, b2s
+        self.b2 = b2s[self.set_type]
+        df_raw = pd.read_csv(dataset_file_path)
+        data = df_raw[df_raw.columns[1:]].values
+        self.full = self.scaler.transform(data) if self.scale else data   # all splits, scaled with the train scaler
+        assert np.allclose(self.full[b1s[self.set_type]:b2s[self.set_type]], self.data_x)
+
+    def origin(self, index):
+        return self.b1 + index + self.idx0 + self.seq_len
+
+    def __getitem__(self, index):
+        return super().__getitem__(index + self.idx0)
+
+    def __len__(self):
+        return self.n_timepoint - self.idx0
+
+
+class RetrResidual(RetrDirect):
+    """PAT-347 residual arm: same origins as RetrDirect. Returns (x [seq_len, C], y [HMAX_RES, C] zero-padded past the split end,
+    mask [HMAX_RES] (True where the label lies inside the split), t = absolute origin)."""
+    def __getitem__(self, index):
+        s = index + self.idx0
+        t = self.b1 + s + self.seq_len
+        x = self.data_x[s:s + self.seq_len]
+        n = min(HMAX_RES, self.b2 - t)
+        y = np.zeros((HMAX_RES, self.n_var), dtype=np.float64)
+        y[:n] = self.full[t:t + n]
+        mask = np.zeros(HMAX_RES, dtype=bool)
+        mask[:n] = True
+        return x, y, mask, t
