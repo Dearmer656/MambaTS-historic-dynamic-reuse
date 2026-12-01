@@ -19,8 +19,8 @@ case $D in
   E1) A="--root_path ./dataset/ETT-small/ --data_path ETTh1.csv --e_layers 1 --d_model 1024 --d_ff 2048 --batch_size 32 --learning_rate 0.0001 --lradj type1"; N=ETTh1 ;;
   M1) A="--root_path ./dataset/ETT-small/ --data_path ETTm1.csv --e_layers 1 --d_model 1024 --d_ff 2048 --batch_size 32 --learning_rate 0.0001 --lradj type1"; N=ETTm1 ;;
   W) A="--root_path ./dataset/weather/ --data_path weather.csv --e_layers 4 --d_model 512 --d_ff 2048 --batch_size 32 --learning_rate 0.0005 --lradj type1"; N=weather ;;
-  ECL) A="--root_path ./dataset/electricity/ --data_path electricity.csv --e_layers 5 --d_model 512 --d_ff 2048 --batch_size 4 --learning_rate 0.0005 --cosine --tmax 10"; N=electricity ;;
-  TRA) A="--root_path ./dataset/traffic/ --data_path traffic.csv --e_layers 4 --d_model 512 --d_ff 2048 --batch_size 4 --learning_rate 0.001 --cosine --tmax 10"; N=traffic ;;
+  ECL) A="--root_path ./dataset/electricity/ --data_path electricity.csv --e_layers 5 --d_model 512 --d_ff 2048 --batch_size 4 --learning_rate 0.0005 --cosine --tmax 10 --grad_ckpt"; N=electricity ;;
+  TRA) A="--root_path ./dataset/traffic/ --data_path traffic.csv --e_layers 4 --d_model 512 --d_ff 2048 --batch_size 4 --learning_rate 0.001 --cosine --tmax 10 --grad_ckpt"; N=traffic ;;
 esac
 T="--task_name forecast --model timer_xl --seq_len 672 --input_token_len 96 --output_token_len 96 --test_seq_len 672 --train_epochs 10 --gpu 0 --use_norm --valid_last --num_workers 1 --seed 2021 --err_dir pat347/err $P347_EXTRA"
 for ARM in $ARMS; do
