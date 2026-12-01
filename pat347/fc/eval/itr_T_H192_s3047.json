@@ -1,0 +1,19 @@
+{
+ "dataset": "traffic",
+ "code": "T",
+ "H": 192,
+ "L": 96,
+ "forecaster": "iTransformer",
+ "seed": 3047,
+ "checkpoint": "checkpoints/iTransformer_base_T_L96_H192_s3047/checkpoint.pth",
+ "w": 0.6659509220812481,
+ "w_untrained": 0.7309420310231782,
+ "n_test_origins": 3317,
+ "base": 0.41172286972212513,
+ "fc": 0.3772846292829562,
+ "fc_untrained": 0.39500308658452477,
+ "r_only": 0.39471251850734757,
+ "untrained_only": 0.4298450494382679,
+ "gain_fc": 8.364422521005832,
+ "gain_fc_untrained": 4.060931361156759
+}

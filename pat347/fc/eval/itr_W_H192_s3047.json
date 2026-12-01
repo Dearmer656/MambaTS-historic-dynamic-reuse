@@ -1,0 +1,19 @@
+{
+ "dataset": "weather",
+ "code": "W",
+ "H": 192,
+ "L": 96,
+ "forecaster": "iTransformer",
+ "seed": 3047,
+ "checkpoint": "checkpoints/iTransformer_base_W_L96_H192_s3047/checkpoint.pth",
+ "w": 0.6210346547603863,
+ "w_untrained": 0.7994960351936414,
+ "n_test_origins": 10348,
+ "base": 0.22579893527040237,
+ "fc": 0.1960804016114111,
+ "fc_untrained": 0.1949311041920948,
+ "r_only": 0.20190178257231053,
+ "untrained_only": 0.20083427149770477,
+ "gain_fc": 13.16150300859579,
+ "gain_fc_untrained": 13.670494522634584
+}

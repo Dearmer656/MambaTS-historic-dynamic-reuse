@@ -1,0 +1,19 @@
+{
+ "dataset": "ETTm1",
+ "code": "M1",
+ "H": 336,
+ "L": 96,
+ "forecaster": "iTransformer",
+ "seed": 3047,
+ "checkpoint": "checkpoints/iTransformer_base_M1_L96_H336_s3047/checkpoint.pth",
+ "w": 0.6199554990469491,
+ "w_untrained": 0.7911983831713157,
+ "n_test_origins": 11185,
+ "base": 0.41702053174534875,
+ "fc": 0.34018230334270105,
+ "fc_untrained": 0.36492017699527646,
+ "r_only": 0.3393581905030283,
+ "untrained_only": 0.3745538616270691,
+ "gain_fc": 18.425526455749793,
+ "gain_fc_untrained": 12.493474729413823
+}

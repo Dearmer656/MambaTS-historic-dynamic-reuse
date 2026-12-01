@@ -1,0 +1,19 @@
+{
+ "dataset": "electricity",
+ "code": "EL",
+ "H": 192,
+ "L": 96,
+ "forecaster": "iTransformer",
+ "seed": 3047,
+ "checkpoint": "checkpoints/iTransformer_base_EL_L96_H192_s3047/checkpoint.pth",
+ "w": 0.6926145265884168,
+ "w_untrained": 0.6680900006404936,
+ "n_test_origins": 5069,
+ "base": 0.16664458702663124,
+ "fc": 0.1433421392635751,
+ "fc_untrained": 0.1506025322799342,
+ "r_only": 0.14725881965505758,
+ "untrained_only": 0.16658047345010038,
+ "gain_fc": 13.983321138017036,
+ "gain_fc_untrained": 9.62650814702633
+}
