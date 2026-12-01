@@ -44,6 +44,7 @@ class Model(nn.Module):
         )
         self.head = nn.Linear(configs.d_model, configs.output_token_len)
         self.use_norm = configs.use_norm
+        self.blocks.grad_ckpt = getattr(configs, 'grad_ckpt', False)
         self.residual = getattr(configs, 'residual', False)
         if self.residual:                                                  # PAT-347: retrieval tokens R, own embedding
             self.r_embedding = nn.Linear(self.input_token_len, configs.d_model)

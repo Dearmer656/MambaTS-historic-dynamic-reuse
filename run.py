@@ -50,6 +50,7 @@ if __name__ == '__main__':
     parser.add_argument('--pos', type=str, default='rope', help='TimeAttention q/k transform: rope | nope | path | rope_path (PAT-317) | lie (PAT-347)')
     parser.add_argument('--residual', action='store_true', default=False, help='PAT-347: retrieval + residual arm (data RetrResidual)')
     parser.add_argument('--retr_params', type=str, default='', help='PAT-347: per-channel retriever parameters (npz from pat347.select)')
+    parser.add_argument('--grad_ckpt', action='store_true', default=False, help='PAT-347: per-layer gradient checkpointing (memory only)')
     parser.add_argument('--err_dir', type=str, default='', help='PAT-347: save per-test-window MSE/MAE here')
 
     # adaptation

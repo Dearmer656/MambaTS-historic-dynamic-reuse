@@ -1,3 +1,4 @@
+import torch.utils.checkpoint
 import torch.nn as nn
 import torch.nn.functional as F
 
@@ -236,8 +237,11 @@ class TimerBlock(nn.Module):
             attns.append(attn)
         else:
             for attn_layer in self.attn_layers:
-                x, attn = attn_layer(x, n_vars, n_tokens,
-                                     attn_mask=attn_mask, tau=tau, delta=delta)
+                if getattr(self, 'grad_ckpt', False) and self.training and torch.is_grad_enabled():   # PAT-347: memory only, same math
+                    x, attn = torch.utils.checkpoint.checkpoint(attn_layer, x, n_vars, n_tokens, attn_mask, tau, delta, use_reentrant=False)
+                else:
+                    x, attn = attn_layer(x, n_vars, n_tokens,
+                                         attn_mask=attn_mask, tau=tau, delta=delta)
                 attns.append(attn)
 
         if self.norm is not None:
