@@ -181,10 +181,12 @@ class TimeAttention(nn.Module):
                 basis = self.lie_basis_proj(x).view(B, S, H, r, E).permute(0, 2, 1, 3, 4).to(ct)
                 gen = self.lie_gen_proj(x).view(B, S, H, -1).permute(0, 2, 1, 3).to(ct)
                 Q, G = lie_factors(basis, gen, r, 'ks')
+                if getattr(self, 'force_identity', False): G = torch.zeros_like(G)   # PAT-347 P1b: A_t = I intervention
                 scores = lie_scores(queries.to(ct), keys.to(ct), Q, G, n_vars, n_tokens).to(queries.dtype)
             elif self.needs_x:
                 w = nn.functional.normalize(self.w_proj(x).view(B, S, H, E), dim=-1).permute(0, 2, 1, 3)
                 beta = 2 * torch.sigmoid(self.beta_proj(x)).permute(0, 2, 1)
+                if getattr(self, 'force_identity', False): beta = torch.zeros_like(beta)   # PAT-347 P1b: A_t = I intervention
                 scores = path_scores(queries, keys, w, beta, n_vars, n_tokens)
             else:
                 scores = torch.einsum("bhle,bhse->bhls", queries, keys)

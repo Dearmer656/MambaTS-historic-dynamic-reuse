@@ -18,7 +18,7 @@ P = 32
 class Top1(nn.Module):
     def __init__(self, arm, pos, resid=False, cross=False, d_model=1024, d_ff=2048, n_heads=8, e_layers=1, dropout=0.1, activation='relu'):
         super().__init__()
-        assert arm in ('full', 'vonly') and pos in ('path', 'rope', 'lie')
+        assert arm in ('full', 'vonly') and pos in ('path', 'rope', 'lie', 'nope')
         self.arm = arm
         self.emb_v = nn.Linear(P, d_model)
         if arm == 'full':

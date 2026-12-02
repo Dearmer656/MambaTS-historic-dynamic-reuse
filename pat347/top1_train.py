@@ -19,6 +19,8 @@ import torch
 from pat347.top1_model import Top1
 
 EPOCHS, BS, LR, PATIENCE, SEED = 10, 32, 1e-4, 3, 2021
+SCHED = os.environ.get('P347_SCHED', 'type1')   # P1b 'cos': lr = LR * (1 + cos(pi e / EPOCHS)) / 2 per epoch, all 10 epochs (no early stop)
+TRANSPORT = ('w_proj', 'beta_proj', 'lie_basis_proj', 'lie_gen_proj')
 
 
 def load(npz, split, dev, variant='top1'):
@@ -73,7 +75,7 @@ def main(npz, arm, pos, out, variant='top1', cross=''):
     os.makedirs(out, exist_ok=True)
     assert cross in ('', 'cross')
     cross = cross == 'cross'
-    tag = (f'{arm}_{pos}' if variant == 'top1' else f'{variant}_{arm}_{pos}') + ('_cross' if cross else '')
+    tag = (f'{arm}_{pos}' if variant == 'top1' else f'{variant}_{arm}_{pos}') + ('_cross' if cross else '') + ('' if SCHED == 'type1' else f'_{SCHED}')
     ck = f'{out}/ckpt_{tag}'
     os.makedirs(ck, exist_ok=True)
     tr, va, te = (load(npz, s, dev, variant) for s in ('train', 'val', 'test'))
@@ -84,7 +86,12 @@ def main(npz, arm, pos, out, variant='top1', cross=''):
     opt = torch.optim.Adam(model.parameters(), lr=LR)
     best, bad, t0 = float('inf'), 0, time.time()
     gen = torch.Generator(device='cpu').manual_seed(SEED)
+    init = {k: p.detach().clone() for k, p in model.named_parameters()}
     for ep in range(EPOCHS):
+        if SCHED == 'cos':
+            for gpar in opt.param_groups:
+                gpar['lr'] = LR * 0.5 * (1 + np.cos(np.pi * ep / EPOCHS))
+        gn = {'all': 0.0, 'transport': 0.0}; nst = 0
         model.train()
         perm = torch.randperm(len(tr['Y']), generator=gen).to(tr['Y'].device)
         tot, n = 0.0, 0
@@ -96,19 +103,25 @@ def main(npz, arm, pos, out, variant='top1', cross=''):
                 loss = ((model(tr['D'][m].to(dev), tr['V'][m].to(dev), tr['X'][m].to(dev)) - tr['Y'][m].to(dev)) ** 2).mean()
                 (loss * len(m) / len(b)).backward()
                 tot += float(loss) * len(m)
+            gn['all'] += float(sum(p.grad.square().sum() for p in model.parameters() if p.grad is not None)) ** 0.5
+            gn['transport'] += float(sum(p.grad.square().sum() for k, p in model.named_parameters() if p.grad is not None and any(t in k for t in TRANSPORT))) ** 0.5
+            nst += 1
             opt.step(); n += len(b)
         v = float(per_origin(model, va).mean())
         torch.save(model.state_dict(), f'{ck}/ep{ep + 1}.pth')
-        print(f'epoch {ep + 1} train {tot / n:.5f} val {v:.5f} lr {opt.param_groups[0]["lr"]:.1e} ({time.time() - t0:.0f}s)', flush=True)
+        dist = {g: float(sum((p.detach() - init[k]).square().sum() for k, p in model.named_parameters() if (g == 'all') or any(t in k for t in TRANSPORT))) ** 0.5 for g in ('all', 'transport')}
+        print(f'epoch {ep + 1} train {tot / n:.5f} val {v:.5f} lr {opt.param_groups[0]["lr"]:.1e} ({time.time() - t0:.0f}s) | grad norm all {gn["all"] / nst:.3e} '
+              f'transport {gn["transport"] / nst:.3e} | dist from init all {dist["all"]:.3e} transport {dist["transport"]:.3e}', flush=True)
         if v < best:
             best, bad = v, 0
             torch.save(model.state_dict(), f'{ck}/checkpoint.pth')
         else:
             bad += 1
-            if bad >= PATIENCE:
+            if bad >= PATIENCE and SCHED == 'type1':
                 print('early stopping'); break
-        for gpar in opt.param_groups:                                           # Timer-XL type1: lr * 0.1 ** epoch
-            gpar['lr'] = LR * 0.1 ** (ep + 1)
+        if SCHED == 'type1':
+            for gpar in opt.param_groups:                                       # Timer-XL type1: lr * 0.1 ** epoch
+                gpar['lr'] = LR * 0.1 ** (ep + 1)
     model.load_state_dict(torch.load(f'{ck}/checkpoint.pth'))
     res = dict(model=per_origin(model, te),
                A=((te['V'] - te['Y']) ** 2).mean((1, 2)).cpu().numpy(),
