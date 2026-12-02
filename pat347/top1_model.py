@@ -1,6 +1,6 @@
 """PAT-347 step 1 model: FreshCast top-1 + per-channel causal Timer-XL encoder over [d1 d2 d3 v1 v2 v3] (patch 32).
 Timer-XL use_norm with the statistics of the current window X (mean, sqrt(var + 1e-5)): D / sd, (V - mu) / sd; output * sd + mu.
-D and V have their own Linear(32, d) embeddings; Timer-XL TimerBlock (TimerLayer / AttentionLayer / TimeAttention, pos = path | rope),
+D and V have their own Linear(32, d) embeddings; Timer-XL TimerBlock (TimerLayer / AttentionLayer / TimeAttention, pos = path | rope | lie),
 n_vars = 1 (causal mask); shared Linear(d, 32) head on the three v positions -> 96 steps.
 arm 'full' = [d, v] (6 tokens), 'vonly' = [v] (3 tokens).
 resid=True (direction 1): y_hat = V + sd * head(z), head zero-initialised, so training starts exactly at V (= FreshCast r)."""
@@ -16,7 +16,7 @@ P = 32
 class Top1(nn.Module):
     def __init__(self, arm, pos, resid=False, d_model=1024, d_ff=2048, n_heads=8, e_layers=1, dropout=0.1, activation='relu'):
         super().__init__()
-        assert arm in ('full', 'vonly') and pos in ('path', 'rope')
+        assert arm in ('full', 'vonly') and pos in ('path', 'rope', 'lie')
         self.arm = arm
         self.emb_v = nn.Linear(P, d_model)
         if arm == 'full':

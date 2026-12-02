@@ -63,7 +63,7 @@ for cc in range(C):
 print('3 permutation within groups OK, moved', round(moved, 4))
 torch.manual_seed(0)
 for arm in ('full', 'vonly'):
-    for pos in ('path', 'rope'):
+    for pos in ('path', 'rope', 'lie'):
         md = Top1(arm, pos, d_model=64, d_ff=128).to(dev).eval()
         Dx, Vx, Xx = (torch.randn(4, 7, 96, device=dev) for _ in range(3))
         y = md(Dx, Vx, Xx)
@@ -71,7 +71,7 @@ for arm in ('full', 'vonly'):
         assert torch.allclose(y[..., :64], md(Dx, V2, Xx)[..., :64], atol=1e-5)
         dd = (y - md(Dx + 1, Vx, Xx)).abs().max()
         assert (dd > 1e-3) if arm == 'full' else (dd < 1e-6), (arm, pos, float(dd))
-for pos in ('path', 'rope'):
+for pos in ('path', 'rope', 'lie'):
     md = Top1('full', pos, resid=True, d_model=64, d_ff=128).to(dev).eval()
     assert torch.equal(md(Dx, Vx, Xx), Vx)
 print('4 model causal / D path OK; resid model starts exactly at V')
