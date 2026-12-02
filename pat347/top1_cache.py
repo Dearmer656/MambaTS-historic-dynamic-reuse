@@ -7,7 +7,8 @@ Frozen trained RKR (pat347/fc/fc_H96.pt). j = argmax of the RKR weights over the
   V  = readout(s_j) (96 steps, FreshCast continuation readout);  Y = x[t:t+96];  D = X - R is formed in the model
   typ = 0 shape / 1 daily / 2 weekly;  r = full FreshCast r (216-candidate mix, reference only)
 Origins: train t in [LQ + week, n_train - H] (as RKR training), val = every validation origin, test = S.test_origins(H).
-usage: python -m pat347.top1_cache DATASET OUT_NPZ [TRAIN_STRIDE]   (Traffic: stride 4 on train origins, memory)"""
+usage: python -m pat347.top1_cache DATASET OUT_NPZ [TRAIN_STRIDE] [H]   (Traffic: stride 4 on train origins, memory; H default 96,
+       RKR checkpoint pat347/fc/fc_H{H}.pt; the matched window X, R, Rbar stay 96 steps, V / r / Y are H steps)"""
 import os
 import sys
 import time
@@ -57,7 +58,7 @@ def origins(S, split, stride=1):
 def cache(name, out, stride=1, dev='cuda', bs=256):
     t0 = time.time()
     S = fc.Series(name, './dataset', dev)
-    ck = torch.load('pat347/fc/fc_H96.pt')
+    ck = torch.load(f'pat347/fc/fc_H{H}.pt')
     model = fc.RKR().to(dev); model.load_state_dict(ck['model']); model.eval()
     kq, kh = torch.arange(-fc.LQ, 0, device=dev), torch.arange(H, device=dev)
     res = {}
@@ -87,4 +88,6 @@ def cache(name, out, stride=1, dev='cuda', bs=256):
 
 
 if __name__ == '__main__':
+    if len(sys.argv) > 4:
+        H = int(sys.argv[4])                                                    # module global, read by top1 / origins / cache
     cache(sys.argv[1], sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 1)

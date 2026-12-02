@@ -40,3 +40,13 @@ for j in range(B):
     (((m(D[s], V[s], X[s]) - Y[s]) ** 2).mean() / B).backward()
 assert all(torch.allclose(a, p.grad, atol=1e-6, rtol=1e-4) for a, p in zip(g1, m.parameters())), 'micro-batch grad'
 print('all checks ok')
+# H = 336 (not a multiple of 32): shapes, start at V, causality over output blocks
+for cross in (False, True):
+    m = Top1('full', 'path', resid=True, cross=cross, d_model=64, d_ff=128, n_heads=4, dropout=0.0).eval()
+    V3 = torch.randn(B, C, 336)
+    assert torch.allclose(m(D, V3, X), V3)
+    torch.nn.init.normal_(m.head.weight, std=0.1)
+    y = m(D, V3, X); assert y.shape == (B, C, 336)
+    V4 = V3.clone(); V4[:, :, 320:] += 1.0                                       # change only the last (padded) block
+    assert ((m(D, V4, X) - V4) - (y - V3))[:, :, :320].abs().max() < 1e-5, 'H336 leak'
+print('H336 checks ok')

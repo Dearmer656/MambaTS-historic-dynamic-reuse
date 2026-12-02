@@ -37,7 +37,9 @@ class Top1(nn.Module):
         B, C, T = V.shape
         mu = X.mean(-1, keepdim=True).detach()
         sd = torch.sqrt(torch.var(X, dim=-1, keepdim=True, unbiased=False) + 1e-5)
-        tok = [self.emb_v(((V - mu) / sd).unfold(-1, P, P))]                     # B C 3 d
+        n = -(-T // P)                                                          # H not a multiple of P (336): V edge-padded, output cropped
+        Vp = V if n * P == T else torch.cat([V, V[..., -1:].expand(B, C, n * P - T)], -1)
+        tok = [self.emb_v(((Vp - mu) / sd).unfold(-1, P, P))]                    # B C n d
         if self.arm == 'full':
             tok = [self.emb_d((D / sd).unfold(-1, P, P))] + tok
         N = sum(t.shape[2] for t in tok)
@@ -45,5 +47,5 @@ class Top1(nn.Module):
             h, _ = self.blocks(torch.cat(tok, 2).reshape(B, C * N, -1), n_vars=C, n_tokens=N)
         else:
             h, _ = self.blocks(torch.cat(tok, 2).reshape(B * C, N, -1), n_vars=1, n_tokens=N)
-        out = self.head(h.reshape(B, C, N, -1)[:, :, -(T // P):]).reshape(B, C, T)
+        out = self.head(h.reshape(B, C, N, -1)[:, :, -n:]).reshape(B, C, n * P)[..., :T]
         return V + out * sd if self.resid else out * sd + mu
