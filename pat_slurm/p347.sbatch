@@ -1,7 +1,7 @@
 #!/bin/bash
 # PAT-347: single-task Timer-XL, retrieval + residual vs direct, pos in rope|nope|path|lie. Origins t >= 2048 for all arms.
-# usage: sbatch [--gres=...] pat_slurm/p347.sbatch D "ARM ARM ..."   D = E1 | M1 | W | ECL | TRA ; ARM = {dir,res}_{rope,nope,path,lie}
-# Arms listed run in parallel on the allocated GPU. Recipes: E1 official ETTh1 script; M1 = ETTh1 recipe (no official ETTm1 script);
+# usage: sbatch [--gres=...] pat_slurm/p347.sbatch D "ARM ARM ..."   D = E1 | M1 | E2 | M2 | W | ECL | TRA ; ARM = {dir,res}_{rope,nope,path,lie}
+# Arms listed run in parallel on the allocated GPU. Recipes: E1 official ETTh1 script; M1 / E2 / M2 = ETTh1 recipe (no official script);
 # W = paper Table 11 (as PAT-317); ECL official script; TRA paper (4 layers, lr 1e-3, bs 4; other args as ECL). ECL/TRA: --grad_ckpt (exact, memory only).
 #SBATCH --job-name=p347
 #SBATCH --output=pat_logs/p347/slurm_%j.txt
@@ -18,6 +18,8 @@ D=$1; ARMS=$2
 case $D in
   E1) A="--root_path ./dataset/ETT-small/ --data_path ETTh1.csv --e_layers 1 --d_model 1024 --d_ff 2048 --batch_size 32 --learning_rate 0.0001 --lradj type1"; N=ETTh1 ;;
   M1) A="--root_path ./dataset/ETT-small/ --data_path ETTm1.csv --e_layers 1 --d_model 1024 --d_ff 2048 --batch_size 32 --learning_rate 0.0001 --lradj type1"; N=ETTm1 ;;
+  E2) A="--root_path ./dataset/ETT-small/ --data_path ETTh2.csv --e_layers 1 --d_model 1024 --d_ff 2048 --batch_size 32 --learning_rate 0.0001 --lradj type1"; N=ETTh2 ;;
+  M2) A="--root_path ./dataset/ETT-small/ --data_path ETTm2.csv --e_layers 1 --d_model 1024 --d_ff 2048 --batch_size 32 --learning_rate 0.0001 --lradj type1"; N=ETTm2 ;;
   W) A="--root_path ./dataset/weather/ --data_path weather.csv --e_layers 4 --d_model 512 --d_ff 2048 --batch_size 32 --learning_rate 0.0005 --lradj type1"; N=weather ;;
   ECL) A="--root_path ./dataset/electricity/ --data_path electricity.csv --e_layers 5 --d_model 512 --d_ff 2048 --batch_size 4 --learning_rate 0.0005 --cosine --tmax 10 --grad_ckpt"; N=electricity ;;
   TRA) A="--root_path ./dataset/traffic/ --data_path traffic.csv --e_layers 4 --d_model 512 --d_ff 2048 --batch_size 4 --learning_rate 0.001 --cosine --tmax 10 --grad_ckpt"; N=traffic ;;
