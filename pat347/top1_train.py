@@ -3,7 +3,9 @@ Recipe (= PAT-347 ETTm1 = Timer-XL official ETTh1 script): Adam lr 1e-4, type1 d
 early stopping patience 3 on validation MSE, dropout 0.1, seed 2021. Checkpoint after every epoch + best.
 Test: per-origin MSE (mean over channels x 96 steps) of the model; for arm full also with D permuted within (channel, candidate type)
 across test origins (seed 0); plus A = V directly and the FreshCast r reference. Saves OUT/{arm}_{pos}.npz.
-usage: python -m pat347.top1_train CACHE_NPZ ARM POS OUT_DIR"""
+Variant 'top1' (step 1): V = top-1 continuation, D = X - R_top1, direct readout.
+Variant 'r' (direction 1): V = FreshCast r, D = X - Rbar (Rbar = sum_i pi_i R_i), residual readout y = r + sd * head.
+usage: python -m pat347.top1_train CACHE_NPZ ARM POS OUT_DIR [VARIANT]"""
 import os
 import random
 import sys
@@ -17,9 +19,12 @@ from pat347.top1_model import Top1
 EPOCHS, BS, LR, PATIENCE, SEED = 10, 32, 1e-4, 3, 2021
 
 
-def load(npz, split, dev):
+def load(npz, split, dev, variant='top1'):
     z = np.load(npz)
     g = {k: torch.as_tensor(z[f'{split}_{k}'], device=dev) for k in ('X', 'R', 'V', 'Y', 'typ')}
+    if variant == 'r':
+        g['V'] = torch.as_tensor(z[f'{split}_r'], device=dev)
+        g['R'] = torch.as_tensor(z[f'{split}_Rbar'], device=dev)
     g['D'] = g['X'] - g['R']
     return g
 
@@ -48,15 +53,17 @@ def per_origin(model, g, D=None, bs=256):
     return torch.cat(out).cpu().numpy()
 
 
-def main(npz, arm, pos, out):
+def main(npz, arm, pos, out, variant='top1'):
+    assert variant in ('top1', 'r')
     random.seed(SEED); np.random.seed(SEED); torch.manual_seed(SEED)
     dev = 'cuda'
     os.makedirs(out, exist_ok=True)
-    ck = f'{out}/ckpt_{arm}_{pos}'
+    tag = f'{arm}_{pos}' if variant == 'top1' else f'r_{arm}_{pos}'
+    ck = f'{out}/ckpt_{tag}'
     os.makedirs(ck, exist_ok=True)
-    tr, va, te = (load(npz, s, dev) for s in ('train', 'val', 'test'))
-    model = Top1(arm, pos).to(dev)
-    print(f'arm {arm} pos {pos} params {sum(p.numel() for p in model.parameters())} | train {len(tr["Y"])} val {len(va["Y"])} '
+    tr, va, te = (load(npz, s, dev, variant) for s in ('train', 'val', 'test'))
+    model = Top1(arm, pos, resid=variant == 'r').to(dev)
+    print(f'variant {variant} arm {arm} pos {pos} params {sum(p.numel() for p in model.parameters())} | train {len(tr["Y"])} val {len(va["Y"])} '
           f'test {len(te["Y"])} origins x {tr["Y"].shape[1]} channels', flush=True)
     opt = torch.optim.Adam(model.parameters(), lr=LR)
     best, bad, t0 = float('inf'), 0, time.time()
@@ -91,9 +98,9 @@ def main(npz, arm, pos, out):
         assert moved >= 0.99, moved
         res['shuf'] = per_origin(model, te, Ds)
         print(f'shuffle moved {moved:.4f}')
-    np.savez(f'{out}/{arm}_{pos}.npz', **res)
+    np.savez(f'{out}/{tag}.npz', **res)
     print(' | '.join(f'{k} {v.mean():.5f}' for k, v in res.items()), f'best val {best:.5f}', flush=True)
 
 
 if __name__ == '__main__':
-    main(*sys.argv[1:5])
+    main(*sys.argv[1:6])

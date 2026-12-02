@@ -37,7 +37,13 @@ def top1(S, model, t, c):
     mc, sc = mu[s, c][:, None], sd[s, c].clamp_min(fc.SD_FLOOR)[:, None]
     R = torch.where(p[:, None] > 0, pre, (mq + sq / sc * (pre - mc)).clamp(-fc.CLIP, fc.CLIP))
     typ = torch.where(p == 0, 0, torch.where(p == S.day, 1, 2))
-    return dict(s=s, typ=typ, R=R, V=V, r=r, wmax=w.max(1).values)
+    # Rbar = sum_i pi_i R_i: every candidate's prefix on the query scale (same rule as R), weighted like r
+    sa, pa = sp['s'], sp['p']
+    preA = S.X[sa[..., None] + kq, c[:, None, None]]                             # B 216 96
+    mcA, scA = mu[sa, c[:, None]][..., None], sd[sa, c[:, None]].clamp_min(fc.SD_FLOOR)[..., None]
+    RA = torch.where(pa[..., None] > 0, preA, (mq[:, None] + sq[:, None] / scA * (preA - mcA)).clamp(-fc.CLIP, fc.CLIP))
+    Rbar = (w[..., None] * RA).sum(1)
+    return dict(s=s, typ=typ, R=R, V=V, r=r, Rbar=Rbar, wmax=w.max(1).values)
 
 
 def origins(S, split):
@@ -65,7 +71,7 @@ def cache(name, out, dev='cuda', bs=256):
         res[f'{split}_t'] = o.cpu().numpy()
         res[f'{split}_X'] = S.X[tt[:, None] + kq, cc[:, None]].reshape(N, C, -1).cpu().numpy()
         res[f'{split}_Y'] = S.X[tt[:, None] + kh, cc[:, None]].reshape(N, C, -1).cpu().numpy()
-        for k in ('R', 'V', 'r'):
+        for k in ('R', 'V', 'r', 'Rbar'):
             res[f'{split}_{k}'] = d[k].reshape(N, C, -1).cpu().numpy()
         for k in ('s', 'typ', 'wmax'):
             res[f'{split}_{k}'] = d[k].reshape(N, C).cpu().numpy()

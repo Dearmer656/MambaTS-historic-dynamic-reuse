@@ -11,5 +11,5 @@
 cd /project/nlp-work5/hongyu-s/state_path_attn/OpenLTM_pat347
 export PYTHONPATH=/project/nlp-work5/hongyu-s/state_path_attn/_pylib:$PYTHONPATH
 export PATH=/cl/work5/hongyu-s/conda/envs/mamba_iso/bin:$PATH
-echo "commit $(git rev-parse --short HEAD) arm $1 pos $2 host $(hostname)"
-python -u -m pat347.top1_train pat347/top1/ETTm1_top1.npz $1 $2 pat347/top1/out
+echo "commit $(git rev-parse --short HEAD) arm $1 pos $2 variant ${3:-top1} host $(hostname)"
+python -u -m pat347.top1_train pat347/top1/ETTm1_top1.npz $1 $2 pat347/top1/out ${3:-top1}

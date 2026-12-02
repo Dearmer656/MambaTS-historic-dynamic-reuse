@@ -34,6 +34,17 @@ for b in range(60):
         ref = pre
         assert (tt - s) % (S.day if int(o['typ'][b]) == 1 else S.week) == 0
     assert np.abs(o['R'][b].double().cpu().numpy() - ref).max() < 1e-3, b
+mu_, sd_ = S.ws
+for b in range(0, 60, 7):
+    tt, cc = int(t[b]), int(c[b]); q = X[tt - 96:tt, cc]; acc = np.zeros(96)
+    for i in range(216):
+        if not bool(sp['valid'][b, i]):
+            continue
+        s = int(sp['s'][b, i]); pre = X[s - 96:s, cc]
+        Ri = pre if int(sp['p'][b, i]) > 0 else np.clip(q.mean() + max(q.std(), .01) / max(pre.std(), .01) * (pre - pre.mean()), -1000, 1000)
+        acc += float(w[b, i]) * Ri
+    assert np.abs(o['Rbar'][b].double().cpu().numpy() - acc).max() < 1e-3, b
+print('1b Rbar == sum_i pi_i R_i OK')
 print('1 top-1 / V / R OK; types', np.bincount(o['typ'].cpu().numpy(), minlength=3).tolist())
 t0 = int(t.max())
 X2 = S.X.clone(); S.X[t0:] = 7.0; S.ws = fc.win_stats(S.X)
@@ -60,5 +71,8 @@ for arm in ('full', 'vonly'):
         assert torch.allclose(y[..., :64], md(Dx, V2, Xx)[..., :64], atol=1e-5)
         dd = (y - md(Dx + 1, Vx, Xx)).abs().max()
         assert (dd > 1e-3) if arm == 'full' else (dd < 1e-6), (arm, pos, float(dd))
-print('4 model causal / D path OK')
+for pos in ('path', 'rope'):
+    md = Top1('full', pos, resid=True, d_model=64, d_ff=128).to(dev).eval()
+    assert torch.equal(md(Dx, Vx, Xx), Vx)
+print('4 model causal / D path OK; resid model starts exactly at V')
 print('ALL OK')
