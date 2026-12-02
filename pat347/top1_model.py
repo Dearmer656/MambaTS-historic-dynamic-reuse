@@ -3,7 +3,9 @@ Timer-XL use_norm with the statistics of the current window X (mean, sqrt(var + 
 D and V have their own Linear(32, d) embeddings; Timer-XL TimerBlock (TimerLayer / AttentionLayer / TimeAttention, pos = path | rope | lie),
 n_vars = 1 (causal mask); shared Linear(d, 32) head on the three v positions -> 96 steps.
 arm 'full' = [d, v] (6 tokens), 'vonly' = [v] (3 tokens).
-resid=True (direction 1): y_hat = V + sd * head(z), head zero-initialised, so training starts exactly at V (= FreshCast r)."""
+resid=True (direction 1): y_hat = V + sd * head(z), head zero-initialised, so training starts exactly at V (= FreshCast r).
+cross=True: Timer-XL multivariate attention (n_vars = C, TimerMultivariateMask): every token attends the tokens of all channels at
+its own or earlier positions; PaTH / Lie transport is taken from the key channel's own token stream (transport_scores)."""
 import torch
 from torch import nn
 
@@ -14,7 +16,7 @@ P = 32
 
 
 class Top1(nn.Module):
-    def __init__(self, arm, pos, resid=False, d_model=1024, d_ff=2048, n_heads=8, e_layers=1, dropout=0.1, activation='relu'):
+    def __init__(self, arm, pos, resid=False, cross=False, d_model=1024, d_ff=2048, n_heads=8, e_layers=1, dropout=0.1, activation='relu'):
         super().__init__()
         assert arm in ('full', 'vonly') and pos in ('path', 'rope', 'lie')
         self.arm = arm
@@ -26,7 +28,7 @@ class Top1(nn.Module):
                                              d_model, d_ff, dropout=dropout, activation=activation) for _ in range(e_layers)],
                                  norm_layer=nn.LayerNorm(d_model))
         self.head = nn.Linear(d_model, P)
-        self.resid = resid
+        self.resid, self.cross = resid, cross
         if resid:
             nn.init.zeros_(self.head.weight); nn.init.zeros_(self.head.bias)
 
@@ -38,7 +40,10 @@ class Top1(nn.Module):
         tok = [self.emb_v(((V - mu) / sd).unfold(-1, P, P))]                     # B C 3 d
         if self.arm == 'full':
             tok = [self.emb_d((D / sd).unfold(-1, P, P))] + tok
-        h = torch.cat(tok, 2).reshape(B * C, -1, tok[0].shape[-1])
-        h, _ = self.blocks(h, n_vars=1, n_tokens=h.shape[1])
-        out = self.head(h[:, -(T // P):]).reshape(B, C, T)
+        N = sum(t.shape[2] for t in tok)
+        if self.cross:                                                          # variable-major (C N) token order, as Timer-XL
+            h, _ = self.blocks(torch.cat(tok, 2).reshape(B, C * N, -1), n_vars=C, n_tokens=N)
+        else:
+            h, _ = self.blocks(torch.cat(tok, 2).reshape(B * C, N, -1), n_vars=1, n_tokens=N)
+        out = self.head(h.reshape(B, C, N, -1)[:, :, -(T // P):]).reshape(B, C, T)
         return V + out * sd if self.resid else out * sd + mu

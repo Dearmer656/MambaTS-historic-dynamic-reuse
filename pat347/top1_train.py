@@ -5,7 +5,9 @@ Test: per-origin MSE (mean over channels x 96 steps) of the model; for arm full 
 across test origins (seed 0); plus A = V directly and the FreshCast r reference. Saves OUT/{arm}_{pos}.npz.
 Variant 'top1' (step 1): V = top-1 continuation, D = X - R_top1, direct readout.
 Variant 'r' (direction 1): V = FreshCast r, D = X - Rbar (Rbar = sum_i pi_i R_i), residual readout y = r + sd * head.
-usage: python -m pat347.top1_train CACHE_NPZ ARM POS OUT_DIR [VARIANT]"""
+cross (6th arg 'cross'): Timer-XL multivariate (cross-channel) attention, tag suffix '_cross'. The batch of 32 origins is split into
+micro-batches (gradient accumulation, loss weighted by micro-batch size, so the update equals the full-batch one up to dropout draws).
+usage: python -m pat347.top1_train CACHE_NPZ ARM POS OUT_DIR [VARIANT] [cross]"""
 import os
 import random
 import sys
@@ -48,29 +50,37 @@ def shuffle_D(g, seed=0):
     return g['D'][s, torch.arange(C, device=s.device)[None]], moved
 
 
+def micro(C, cross, budget):
+    """origins per forward: per-channel 1792 // C (as before); cross-channel bounded by the B x 8 heads x (6C)^2 score tensor."""
+    return max(1, 1792 // C) if not cross else max(1, min(BS, int(budget // (8 * 36 * C * C))))
+
+
 @torch.no_grad()
 def per_origin(model, g, D=None, bs=None):
     model.eval()
     D = g['D'] if D is None else D
-    bs = bs or max(1, 1792 // g['Y'].shape[1])
+    bs = bs or micro(g['Y'].shape[1], model.cross, 4e8)
     dev = next(model.parameters()).device
     out = [((model(*(a[i:i + bs].to(dev) for a in (D, g['V'], g['X']))) - g['Y'][i:i + bs].to(dev)) ** 2).mean((1, 2))
            for i in range(0, len(g['Y']), bs)]
     return torch.cat(out).cpu().numpy()
 
 
-def main(npz, arm, pos, out, variant='top1'):
+def main(npz, arm, pos, out, variant='top1', cross=''):
     assert variant in ('top1', 'r', 'rx')
     random.seed(SEED); np.random.seed(SEED); torch.manual_seed(SEED)
     dev = 'cuda'
     os.makedirs(out, exist_ok=True)
-    tag = f'{arm}_{pos}' if variant == 'top1' else f'{variant}_{arm}_{pos}'
+    assert cross in ('', 'cross')
+    cross = cross == 'cross'
+    tag = (f'{arm}_{pos}' if variant == 'top1' else f'{variant}_{arm}_{pos}') + ('_cross' if cross else '')
     ck = f'{out}/ckpt_{tag}'
     os.makedirs(ck, exist_ok=True)
     tr, va, te = (load(npz, s, dev, variant) for s in ('train', 'val', 'test'))
-    model = Top1(arm, pos, resid=variant in ('r', 'rx')).to(dev)
+    model = Top1(arm, pos, resid=variant in ('r', 'rx'), cross=cross).to(dev)
+    mb = micro(tr['Y'].shape[1], cross, 1e8) if cross else BS
     print(f'variant {variant} arm {arm} pos {pos} params {sum(p.numel() for p in model.parameters())} | train {len(tr["Y"])} val {len(va["Y"])} '
-          f'test {len(te["Y"])} origins x {tr["Y"].shape[1]} channels', flush=True)
+          f'test {len(te["Y"])} origins x {tr["Y"].shape[1]} channels | cross {cross} micro-batch {mb}', flush=True)
     opt = torch.optim.Adam(model.parameters(), lr=LR)
     best, bad, t0 = float('inf'), 0, time.time()
     gen = torch.Generator(device='cpu').manual_seed(SEED)
@@ -80,9 +90,13 @@ def main(npz, arm, pos, out, variant='top1'):
         tot, n = 0.0, 0
         for i in range(0, len(perm), BS):
             b = perm[i:i + BS]
-            loss = ((model(tr['D'][b].to(dev), tr['V'][b].to(dev), tr['X'][b].to(dev)) - tr['Y'][b].to(dev)) ** 2).mean()
-            opt.zero_grad(); loss.backward(); opt.step()
-            tot += float(loss) * len(b); n += len(b)
+            opt.zero_grad()
+            for j in range(0, len(b), mb):
+                m = b[j:j + mb]
+                loss = ((model(tr['D'][m].to(dev), tr['V'][m].to(dev), tr['X'][m].to(dev)) - tr['Y'][m].to(dev)) ** 2).mean()
+                (loss * len(m) / len(b)).backward()
+                tot += float(loss) * len(m)
+            opt.step(); n += len(b)
         v = float(per_origin(model, va).mean())
         torch.save(model.state_dict(), f'{ck}/ep{ep + 1}.pth')
         print(f'epoch {ep + 1} train {tot / n:.5f} val {v:.5f} lr {opt.param_groups[0]["lr"]:.1e} ({time.time() - t0:.0f}s)', flush=True)
@@ -109,4 +123,4 @@ def main(npz, arm, pos, out, variant='top1'):
 
 
 if __name__ == '__main__':
-    main(*sys.argv[1:6])
+    main(*sys.argv[1:7])
