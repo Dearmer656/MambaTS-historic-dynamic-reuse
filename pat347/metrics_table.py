@@ -5,13 +5,15 @@ FreshCast r and the direction-1 arms (per-channel, seed 2021). Metric definition
   MASE = mean over origins and channels of MAE_{o,c} / s_c, s_c = in-sample seasonal-naive MAE of channel c on the training split,
          s_c = mean_t |x_t - x_{t-m}|, m = steps per day (ETTh/Traffic/Electricity 24, ETTm 96, Weather 144) (GIFT-Eval / Chronos style).
   Paired bootstrap over test origins (2000 resamples, seed 0), relative difference of the means.
-usage: python pat347/metrics_table.py"""
+usage: python pat347/metrics_table.py (needs numpy + pandas)"""
 import os
 
 import numpy as np
 import pandas as pd
 
-from pat347.fc_official import DATASETS
+DATASETS = {'ETTh2': ('ETT-small/ETTh2.csv', 24, True), 'ETTm1': ('ETT-small/ETTm1.csv', 96, True),   # = fc_official.DATASETS
+            'ETTm2': ('ETT-small/ETTm2.csv', 96, True), 'weather': ('weather/weather.csv', 144, False),
+            'electricity': ('electricity/electricity.csv', 24, False), 'traffic': ('traffic/traffic.csv', 24, False)}
 
 D = [('ETTm1', 'M1', 'M1'), ('weather', 'W', 'W'), ('traffic', 'T', 'TRA'), ('ETTh2', 'E', 'E2'), ('ETTm2', 'M2', 'M2'),
      ('electricity', 'EL', 'ECL')]
@@ -61,6 +63,6 @@ for H in (96, 336):
                 if k in po and ref in po:
                     cmp.setdefault(f'{NAME[k]} vs {NAME[ref]}', {})[ds] = ' | '.join(ci(po[k][j], po[ref][j]) for j in range(3))
     print(f'\n######## H{H}  cells: MSE / MAE / MASE')
-    print(pd.DataFrame(rows).T.fillna('-').to_markdown())
+    print(pd.DataFrame(rows).T.fillna('-').to_string())
     print(f'\n# H{H} relative difference, MSE | MAE | MASE (ns = 95% CI includes 0)')
-    print(pd.DataFrame(cmp).T.fillna('-').to_markdown())
+    print(pd.DataFrame(cmp).T.fillna('-').to_string())
