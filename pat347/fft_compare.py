@@ -20,7 +20,9 @@ from scipy.signal import welch
 out = sys.argv[1]
 os.makedirs(out, exist_ok=True)
 DS = [('ETTh1', 'dataset/ETT-small/ETTh1.csv', 24), ('ETTm1', 'dataset/ETT-small/ETTm1.csv', 96),
-      ('Weather', 'dataset/weather/weather.csv', 144), ('Traffic', 'dataset/traffic/traffic.csv', 24)]
+      ('Weather', 'dataset/weather/weather.csv', 144), ('Traffic', 'dataset/traffic/traffic.csv', 24),
+      ('ETTh2', 'dataset/ETT-small/ETTh2.csv', 24), ('ETTm2', 'dataset/ETT-small/ETTm2.csv', 96),
+      ('Electricity', 'dataset/electricity/electricity.csv', 24)]
 NB = 12 * 28                                                            # bins 0..NB cover [0, 12] cycles/day
 idx = np.arange(NB + 1)
 
@@ -59,7 +61,7 @@ for name, csv, P in DS:
     print(f'{name:8s} C {X.shape[1]:4d} | ' + ' | '.join(f'{k} {q[k][1]:.3f} [{q[k][0]:.3f}, {q[k][2]:.3f}]' for k in sh), flush=True)
 
 np.savez(f'{out}/fft_shares.npz', **{f'{n}_{k}': v for n, d in res.items() for k, v in d.items()})
-col = {'ETTh1': '#1f77b4', 'ETTm1': '#2ca02c', 'Weather': '#ff7f0e', 'Traffic': '#d62728'}
+col = {'ETTh1': '#1f77b4', 'ETTm1': '#2ca02c', 'Weather': '#ff7f0e', 'Traffic': '#d62728', 'ETTh2': '#9467bd', 'ETTm2': '#8c564b', 'Electricity': '#e377c2'}
 fig, ax = plt.subplots(1, 3, figsize=(19, 5), gridspec_kw=dict(width_ratios=[2.2, 1, 1.2]))
 fr = idx[1:] / 28
 for n, S in spec.items():
