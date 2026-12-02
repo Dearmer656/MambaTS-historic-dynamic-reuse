@@ -1,6 +1,7 @@
 #!/bin/bash
 # PAT-347: single-task Timer-XL, retrieval + residual vs direct, pos in rope|nope|path|lie. Origins t >= 2048 for all arms.
 # usage: sbatch [--gres=...] pat_slurm/p347.sbatch D "ARM ARM ..."   D = E1 | M1 | E2 | M2 | W | ECL | TRA ; ARM = {dir,res}_{rope,nope,path,lie}
+# P347_TEST_H="96 336": test-only re-run of an already trained arm (checkpoint dir from its log).
 # Arms listed run in parallel on the allocated GPU. Recipes: E1 official ETTh1 script; M1 / E2 / M2 = ETTh1 recipe (no official script);
 # W = paper Table 11 (as PAT-317); ECL official script; TRA paper (4 layers, lr 1e-3, bs 4; other args as ECL). ECL/TRA: --grad_ckpt (exact, memory only).
 #SBATCH --job-name=p347
@@ -29,6 +30,13 @@ for ARM in $ARMS; do
   (
   MODE=${ARM%%_*}; P=${ARM#*_}; ID=p347_${D}_${ARM}
   LOG=pat_logs/p347/${ID}.txt
+  if [ -n "$P347_TEST_H" ]; then                                   # re-test a trained run only (no training): per-channel errors
+    DIR=$(grep -a ">>>>>>>start training" $LOG | tail -1 | sed -E 's/.*training : //; s/>+$//')
+    L2=pat_logs/p347/${ID}_retest.txt
+    echo "commit $(git rev-parse --short HEAD) retest $DIR H $P347_TEST_H host $(hostname) job $SLURM_JOB_ID" > $L2
+    for H in $P347_TEST_H; do echo "== H $H" >> $L2; python -u run.py --is_training 0 --test_pred_len $H --test_dir $DIR --model_id $ID --data RetrDirect --pos $P $T $A >> $L2 2>&1; done
+    echo DONE >> $L2; exit 0
+  fi
   echo "commit $(git rev-parse --short HEAD) $D $ARM seed 2021 host $(hostname) job $SLURM_JOB_ID" > $LOG
   if [ $MODE = res ]; then
     python -u run.py --is_training 1 --model_id $ID --data RetrResidual --residual --retr_params pat347/out/${N}_retr_params.npz --pos $P $T $A >> $LOG 2>&1

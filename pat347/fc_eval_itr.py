@@ -1,7 +1,7 @@
 """PAT-347: official FreshCast on a frozen iTransformer (L = 96, PAT-315 checkpoints) -- reproduction check against the paper.
 Run from the MambaTS-pytorch root (its iTransformer / data code); fc_official is imported by file path.
 Per (dataset, H, forecaster seed): w on the 100 validation origins x channels x steps, then every test origin and channel:
-  per-origin fc MSE (mean over channels x steps) saved to OUT/itr_{CODE}_H{H}_s{SEED}_perorigin.npz (for paired bootstrap).
+  per-origin fc MSE (mean over channels x steps) and per-(origin, channel) MSE / MAE saved to OUT/itr_{CODE}_H{H}_s{SEED}_perorigin.npz (for paired bootstrap).
   base = forecaster MSE, fc = f + w (r - f), r_only = trained RKR forecast, ur_only = untrained rule, fc_ur = f + w_ur (r_u - f).
 usage: ITR_L=96 ITR_H=H python /path/fc_eval_itr.py CODE SEED FC_DIR OUT_JSON_DIR"""
 import importlib.util
@@ -45,6 +45,8 @@ def sweep(origins, w=None, w_u=None, bs=16):
     a = {k: torch.zeros((), dtype=torch.float64, device=dev) for k in keys}
     off = torch.arange(-L, 0)
     po = torch.zeros(len(origins), dtype=torch.float64, device=dev)              # per-origin squared error of fc (test sweep)
+    pc = torch.zeros(len(origins), S.C, dtype=torch.float64, device=dev)         # per-origin, per-channel squared error of fc
+    pa = torch.zeros(len(origins), S.C, dtype=torch.float64, device=dev)         # per-origin, per-channel absolute error of fc
     for i in range(0, len(origins), bs):
         ob = origins[i:i + bs]
         F = exp.model(Xc[ob[:, None] + off].to(dev), Mc[ob[:, None] + off].to(dev), None, None).float()   # b H C
@@ -61,8 +63,11 @@ def sweep(origins, w=None, w_u=None, bs=16):
                 if w is not None:
                     a['fc'] += (e - w * d).square().sum(); a['fcu'] += (e - w_u * du).square().sum()
                     po[i + j] += (e - w * d).square().sum()
+                    pc[i + j, c] += (e - w * d).square().sum(1) / H
+                    pa[i + j, c] += (e - w * d).abs().sum(1) / H
     out = {k: float(v) for k, v in a.items()}
     out['po'] = (po / (S.C * H)).cpu().numpy()
+    out['pc'], out['pa'] = pc.cpu().numpy(), pa.cpu().numpy()
     return out
 
 
@@ -82,5 +87,6 @@ Path(out_dir).mkdir(parents=True, exist_ok=True)
 Path(f'{out_dir}/itr_{code}_H{H}_s{seed}.json').write_text(json.dumps(res, indent=1))
 to = S.test_origins(H).cpu().numpy()
 assert abs(te['po'].mean() - res['fc']) < 1e-6 * max(1.0, res['fc']), (te['po'].mean(), res['fc'])
-np.savez(f'{out_dir}/itr_{code}_H{H}_s{seed}_perorigin.npz', t=to, fc=te['po'])
+assert np.allclose(te['pc'].mean(1), te['po'], rtol=1e-6, atol=1e-9)
+np.savez(f'{out_dir}/itr_{code}_H{H}_s{seed}_perorigin.npz', t=to, fc=te['po'], fc_mse_c=te['pc'], fc_mae_c=te['pa'])
 print(f'[done] {time.time() - t0:.0f}s', flush=True)
