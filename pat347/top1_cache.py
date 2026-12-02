@@ -7,7 +7,7 @@ Frozen trained RKR (pat347/fc/fc_H96.pt). j = argmax of the RKR weights over the
   V  = readout(s_j) (96 steps, FreshCast continuation readout);  Y = x[t:t+96];  D = X - R is formed in the model
   typ = 0 shape / 1 daily / 2 weekly;  r = full FreshCast r (216-candidate mix, reference only)
 Origins: train t in [LQ + week, n_train - H] (as RKR training), val = every validation origin, test = S.test_origins(H).
-usage: python -m pat347.top1_cache DATASET OUT_NPZ"""
+usage: python -m pat347.top1_cache DATASET OUT_NPZ [TRAIN_STRIDE]   (Traffic: stride 4 on train origins, memory)"""
 import os
 import sys
 import time
@@ -46,15 +46,15 @@ def top1(S, model, t, c):
     return dict(s=s, typ=typ, R=R, V=V, r=r, Rbar=Rbar, wmax=w.max(1).values)
 
 
-def origins(S, split):
+def origins(S, split, stride=1):
     if split == 'train':
-        return torch.arange(fc.LQ + S.week, S.b[0] - H + 1)
+        return torch.arange(fc.LQ + S.week, S.b[0] - H + 1, stride)
     if split == 'val':
         return torch.arange(S.b[0], S.b[1] - H + 1)
     return S.test_origins(H)
 
 
-def cache(name, out, dev='cuda', bs=256):
+def cache(name, out, stride=1, dev='cuda', bs=256):
     t0 = time.time()
     S = fc.Series(name, './dataset', dev)
     ck = torch.load('pat347/fc/fc_H96.pt')
@@ -62,19 +62,22 @@ def cache(name, out, dev='cuda', bs=256):
     kq, kh = torch.arange(-fc.LQ, 0, device=dev), torch.arange(H, device=dev)
     res = {}
     for split in ('train', 'val', 'test'):
-        o = origins(S, split).to(dev)
+        o = origins(S, split, stride if split == 'train' else 1).to(dev)
         tt, cc = torch.meshgrid(o, torch.arange(S.C, device=dev), indexing='ij')
         tt, cc = tt.reshape(-1), cc.reshape(-1)
-        parts = [top1(S, model, tt[i:i + bs], cc[i:i + bs]) for i in range(0, len(tt), bs)]
+        parts = []
+        for i in range(0, len(tt), bs):                                         # results moved to CPU per chunk (Traffic: millions of queries)
+            q = top1(S, model, tt[i:i + bs], cc[i:i + bs])
+            q['X'] = S.X[tt[i:i + bs, None] + kq, cc[i:i + bs, None]]
+            q['Y'] = S.X[tt[i:i + bs, None] + kh, cc[i:i + bs, None]]
+            parts.append({k: v.cpu() for k, v in q.items()})
         d = {k: torch.cat([q[k] for q in parts]) for k in parts[0]}
         N, C = len(o), S.C
         res[f'{split}_t'] = o.cpu().numpy()
-        res[f'{split}_X'] = S.X[tt[:, None] + kq, cc[:, None]].reshape(N, C, -1).cpu().numpy()
-        res[f'{split}_Y'] = S.X[tt[:, None] + kh, cc[:, None]].reshape(N, C, -1).cpu().numpy()
-        for k in ('R', 'V', 'r', 'Rbar'):
-            res[f'{split}_{k}'] = d[k].reshape(N, C, -1).cpu().numpy()
+        for k in ('X', 'Y', 'R', 'V', 'r', 'Rbar'):
+            res[f'{split}_{k}'] = d[k].reshape(N, C, -1).numpy()
         for k in ('s', 'typ', 'wmax'):
-            res[f'{split}_{k}'] = d[k].reshape(N, C).cpu().numpy()
+            res[f'{split}_{k}'] = d[k].reshape(N, C).numpy()
         Y, V, r = res[f'{split}_Y'], res[f'{split}_V'], res[f'{split}_r']
         print(f'[{split}] N {N} C {C} | mse V {((V - Y) ** 2).mean():.4f} r {((r - Y) ** 2).mean():.4f} | types '
               f'{np.bincount(res[f"{split}_typ"].ravel(), minlength=3).tolist()} ({time.time() - t0:.0f}s)', flush=True)
@@ -84,4 +87,4 @@ def cache(name, out, dev='cuda', bs=256):
 
 
 if __name__ == '__main__':
-    cache(sys.argv[1], sys.argv[2])
+    cache(sys.argv[1], sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 1)

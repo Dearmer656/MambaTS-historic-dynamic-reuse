@@ -20,12 +20,16 @@ EPOCHS, BS, LR, PATIENCE, SEED = 10, 32, 1e-4, 3, 2021
 
 
 def load(npz, split, dev, variant='top1'):
+    """Arrays stay on the CPU when the split is large (Traffic); batches are moved to dev.
+    'rx' (control): V = r, D replaced by the window-centred current window X - mean(X) (model input D / sd = Timer-XL normalised X)."""
     z = np.load(npz)
-    g = {k: torch.as_tensor(z[f'{split}_{k}'], device=dev) for k in ('X', 'R', 'V', 'Y', 'typ')}
-    if variant == 'r':
-        g['V'] = torch.as_tensor(z[f'{split}_r'], device=dev)
-        g['R'] = torch.as_tensor(z[f'{split}_Rbar'], device=dev)
-    g['D'] = g['X'] - g['R']
+    g = {k: torch.as_tensor(z[f'{split}_{k}']) for k in ('X', 'R', 'V', 'Y', 'typ')}
+    if variant in ('r', 'rx'):
+        g['V'] = torch.as_tensor(z[f'{split}_r'])
+        g['R'] = torch.as_tensor(z[f'{split}_Rbar'])
+    g['D'] = g['X'] - (g['R'] if variant != 'rx' else g['X'].mean(-1, keepdim=True))
+    if sum(v.numel() * v.element_size() for v in g.values()) < 4e9:
+        g = {k: v.to(dev) for k, v in g.items()}
     return g
 
 
@@ -45,24 +49,26 @@ def shuffle_D(g, seed=0):
 
 
 @torch.no_grad()
-def per_origin(model, g, D=None, bs=256):
+def per_origin(model, g, D=None, bs=None):
     model.eval()
     D = g['D'] if D is None else D
-    out = [((model(D[i:i + bs], g['V'][i:i + bs], g['X'][i:i + bs]) - g['Y'][i:i + bs]) ** 2).mean((1, 2))
+    bs = bs or max(1, 1792 // g['Y'].shape[1])
+    dev = next(model.parameters()).device
+    out = [((model(*(a[i:i + bs].to(dev) for a in (D, g['V'], g['X']))) - g['Y'][i:i + bs].to(dev)) ** 2).mean((1, 2))
            for i in range(0, len(g['Y']), bs)]
     return torch.cat(out).cpu().numpy()
 
 
 def main(npz, arm, pos, out, variant='top1'):
-    assert variant in ('top1', 'r')
+    assert variant in ('top1', 'r', 'rx')
     random.seed(SEED); np.random.seed(SEED); torch.manual_seed(SEED)
     dev = 'cuda'
     os.makedirs(out, exist_ok=True)
-    tag = f'{arm}_{pos}' if variant == 'top1' else f'r_{arm}_{pos}'
+    tag = f'{arm}_{pos}' if variant == 'top1' else f'{variant}_{arm}_{pos}'
     ck = f'{out}/ckpt_{tag}'
     os.makedirs(ck, exist_ok=True)
     tr, va, te = (load(npz, s, dev, variant) for s in ('train', 'val', 'test'))
-    model = Top1(arm, pos, resid=variant == 'r').to(dev)
+    model = Top1(arm, pos, resid=variant in ('r', 'rx')).to(dev)
     print(f'variant {variant} arm {arm} pos {pos} params {sum(p.numel() for p in model.parameters())} | train {len(tr["Y"])} val {len(va["Y"])} '
           f'test {len(te["Y"])} origins x {tr["Y"].shape[1]} channels', flush=True)
     opt = torch.optim.Adam(model.parameters(), lr=LR)
@@ -70,11 +76,11 @@ def main(npz, arm, pos, out, variant='top1'):
     gen = torch.Generator(device='cpu').manual_seed(SEED)
     for ep in range(EPOCHS):
         model.train()
-        perm = torch.randperm(len(tr['Y']), generator=gen).to(dev)
+        perm = torch.randperm(len(tr['Y']), generator=gen).to(tr['Y'].device)
         tot, n = 0.0, 0
         for i in range(0, len(perm), BS):
             b = perm[i:i + BS]
-            loss = ((model(tr['D'][b], tr['V'][b], tr['X'][b]) - tr['Y'][b]) ** 2).mean()
+            loss = ((model(tr['D'][b].to(dev), tr['V'][b].to(dev), tr['X'][b].to(dev)) - tr['Y'][b].to(dev)) ** 2).mean()
             opt.zero_grad(); loss.backward(); opt.step()
             tot += float(loss) * len(b); n += len(b)
         v = float(per_origin(model, va).mean())
@@ -92,7 +98,7 @@ def main(npz, arm, pos, out, variant='top1'):
     model.load_state_dict(torch.load(f'{ck}/checkpoint.pth'))
     res = dict(model=per_origin(model, te),
                A=((te['V'] - te['Y']) ** 2).mean((1, 2)).cpu().numpy(),
-               r=((torch.as_tensor(np.load(npz)['test_r'], device=dev) - te['Y']) ** 2).mean((1, 2)).cpu().numpy())
+               r=((torch.as_tensor(np.load(npz)['test_r']).to(te['Y'].device) - te['Y']) ** 2).mean((1, 2)).cpu().numpy())
     if arm == 'full':
         Ds, moved = shuffle_D(te)
         assert moved >= 0.99, moved
