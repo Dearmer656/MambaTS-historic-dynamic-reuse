@@ -5,7 +5,7 @@ Plan: Linear comment 2ea27f7e. Criteria fixed before any P1 number was seen (202
   target: correction c~ with yhat = r + s * c~; loss = MSE on the global-standardized scale (rows weighted by s^2), as the Timer-XL arms.
   models (shared over channels, one row per (origin, channel)):
     ridge: closed form with unpenalised intercept, lambda from a fixed grid chosen on val.
-    MLP: zero-padded input 288 -> 512 -> 512 -> H (GELU, dropout 0.1, last layer zero-init = starts at r), Adam, batch 512 rows,
+    MLP: zero-padded input (2 x 96 + H) -> 512 -> 512 -> H (GELU, dropout 0.1, last layer zero-init = starts at r), Adam, batch 512 rows,
          30 epochs, patience 5 on val; grid lr {1e-3, 3e-4} x wd {0, 1e-4} chosen on val; seed 2021. Same budget for every input.
   decisions (moving-block bootstrap over test origins, block = H, 2000 resamples):
     a. Rbar helps: DRbR < DR with CI < 0 for both ridge and MLP -> fix the input representation first.
@@ -81,8 +81,8 @@ class MLP(nn.Module):
         return self.net(x)
 
 
-def pad(F, L):
-    return torch.cat([F, torch.zeros(len(F), 3 * L - F.shape[1], device=dev)], 1)
+def pad(F, L):                                                                # every input zero-padded to the widest set (D, Rbar, r): 2 x 96 + H
+    return torch.cat([F, torch.zeros(len(F), 2 * L + H - F.shape[1], device=dev)], 1)
 
 
 @torch.no_grad()
@@ -97,7 +97,7 @@ def mlp(tr, va, name, L):
     for lr in (1e-3, 3e-4):
         for wd in (0.0, 1e-4):
             torch.manual_seed(2021)
-            m = MLP(3 * L, tr['tgt'].shape[1]).to(dev)
+            m = MLP(2 * L + H, tr['tgt'].shape[1]).to(dev)
             opt = torch.optim.Adam(m.parameters(), lr=lr, weight_decay=wd)
             F = pad(feats(tr, name), L)
             gen = torch.Generator(device='cpu').manual_seed(2021)

@@ -51,6 +51,8 @@ for ds in sys.argv[1:]:
         npz = f'pat347/top1/{ds}_top1{suf}.npz'
         run = f'pat347/top1/{OUT96[ds]}' if H == 96 else f'pat347/top1/out_{ds}{suf}'
         for tag in TAGS:
+            if not os.path.exists(f'{run}/ckpt_{tag}/checkpoint.pth'):
+                print(ds, H, tag, 'not trained, skipped'); continue
             variant, arm, pos = tag.split('_')
             model = Top1(arm, pos, resid=True).cuda().eval()
             model.load_state_dict(torch.load(f'{run}/ckpt_{tag}/checkpoint.pth', map_location='cuda'))
