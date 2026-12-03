@@ -35,7 +35,7 @@ for m, e in err.items():
     tot = {k: v.sum(1) for k, v in e.items()}                                   # per-query sum over h = 1..H
     base = 'P0' if tot['P0'].sum() <= tot['P1'].sum() else 'P1'
     r, ci = ratio_ci(tot['P2'], tot[base], tid, NT)
-    passed = r <= 0.9 and ci[1] < 1
+    passed = bool(r <= 0.9 and ci[1] < 1)
     ok &= passed
     s = np.sort(tot['P2'])[::-1]
     out[m] = dict(base=base, ratio=r, ci=ci.tolist(), passed=passed, mean={k: float(v.mean()) for k, v in e.items()},
