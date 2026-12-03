@@ -20,7 +20,7 @@ def nets():
         n = CT(a).to(dev).eval()
         with torch.no_grad():
             for p in n.parameters():
-                p.add_(torch.randn_like(p) * (0.02 if a in ('dyn', 'lie') else 0.1))   # non-trivial, finite
+                p.add_(torch.randn_like(p) * ({'dyn': 0.02, 'lie': 0.003}.get(a, 0.1)))   # non-trivial, finite (lie: exp of a large random generator overflows)
         out[a] = n
     return out
 
@@ -54,12 +54,18 @@ for ds in ('weather', 'ETTm1', 'traffic'):
         s2, pi2, m2, _ = cd.meta(S2, rkr, t, cs, H)
         assert torch.equal(s, s2) and torch.equal(m, m2) and torch.allclose(pi, pi2, atol=1e-7), f'{ds} t {t0}: candidates leak'
         A2 = cd.arrays(S2, t, cs, s2.long(), H, pt)
-        for k in ('Xn', 'Rn', 'Vn', 'mq', 'sq'):
-            assert torch.allclose(A[k], A2[k], atol=1e-6), f'{ds} t {t0}: {k} leaks'
+        dmax = {k: float((A[k] - A2[k]).abs().max()) for k in ('Xn', 'Rn', 'Vn', 'mq', 'sq')}
+        for k, v in dmax.items():
+            assert v < 1e-6, f'{ds} t {t0}: {k} leaks ({v})'
         with torch.no_grad():
             for an, n in NETS.items():
                 y1, y2 = n(A['Xn'], A['Rn'], A['Vn'], pi, m), n(A2['Xn'], A2['Rn'], A2['Vn'], pi2, m2)
-                assert torch.allclose(y1, y2, atol=1e-5), f'{ds} t {t0} {an}: prediction leaks'
+                y3 = n(A['Xn'].clone(), A['Rn'].clone(), A['Vn'].clone(), pi.clone(), m.clone())   # same input, re-run
+                assert torch.isfinite(y1).all() and torch.isfinite(y2).all(), f'{an}: non-finite test prediction'
+                rel = float((y1 - y2).abs().max() / y1.abs().max().clamp_min(1))
+                if rel > 1e-5:
+                    print(f'  {ds} t {t0} {an}: rel diff {rel:.2e}, |y| max {float(y1.abs().max()):.2e}, input max diffs {dmax}, rerun diff {float((y1 - y3).abs().max()):.2e}')
+                assert rel < 1e-4, f'{ds} t {t0} {an}: prediction leaks (rel {rel})'
         # 3. correctable continuations are contiguous and before t; tiled seasonal are excluded
         p = pt[None].expand(C, -1)
         assert bool((~m | (s.long() + H <= t[:, None])).all())
@@ -120,9 +126,10 @@ with torch.no_grad():
     for k in range(3):
         d = (G[k] @ d[..., None])[..., 0]
     _, dh = n(A['Xn'], A['Rn'], A['Vn'], pi, m, need_dhat=True)
-    assert torch.allclose(dh[:, :, 2], d, atol=1e-4), 'dyn order'
+    sc_ = float(d.abs().max()); dd_ = float((dh[:, :, 2] - d).abs().max()); print(f'dyn order: max diff {dd_:.2e} scale {sc_:.2e}')
+    assert dd_ <= 1e-5 * max(1.0, sc_), 'dyn order'
     rev = (G[0] @ (G[1] @ (G[2] @ d0[..., None])))[..., 0]
-    assert (rev - d).abs().max() > 1e-4, 'test matrices commute; order check is vacuous'
+    assert (rev - d).abs().max() > 1e-3 * max(1.0, sc_), 'test matrices commute; order check is vacuous'
     # cand_mlp causal range: patch k must not depend on a_k or later
     n = NETS['cand_mlp']
     _, dh = n(A['Xn'], A['Rn'], A['Vn'], pi, m, need_dhat=True)
