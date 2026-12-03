@@ -15,11 +15,18 @@ Aggregate arms:
               identity (sum pi m delta_{j,0} = w dbar_0). Isolates per-candidate correction vs correcting the average.
   avg_full    rn + f(Xn, Rbar_n, rn), all 96 steps, f: 288 -> 140 -> 140 -> 96 (73,736 params), zero last layer (starts at r).
   direct      no retrieval: f(Xn), f: 96 -> 190 -> 190 -> 96 (73,056 params).
-MLPs: GELU hidden activations."""
+MLPs: GELU hidden activations.
+Recipe change 2026-12-03 (after the Weather smoke + ct_diag on train/val only, user-approved plan A): every NETWORK input (generator
+input a_k, MLP inputs) is clipped to +-INCLIP = 10 (the prediction path a_k + dhat and r are not clipped); buffer `off` = the
+no-correction state (forward returns r), used when validation selects it."""
 import torch
 from torch import nn
 
-P, K = 32, 3
+P, K, INCLIP = 32, 3, 10.0
+
+
+def cl(x):
+    return x.clamp(-INCLIP, INCLIP)
 
 
 def mlp(i, w, o):
@@ -32,13 +39,14 @@ def causal_inp(d0, a, k):
     """[..., 131]: delta_0, a_0, a_1 (if k >= 2), a_2 (if k >= 3), onehot(k); a [..., K+1, P] (a_0..a_3); k in 1..3."""
     z = torch.zeros_like(d0)
     oh = torch.zeros(*d0.shape[:-1], K, device=d0.device, dtype=d0.dtype); oh[..., k - 1] = 1
-    return torch.cat([d0, a[..., 0, :], a[..., 1, :] if k >= 2 else z, a[..., 2, :] if k >= 3 else z, oh], -1)
+    return torch.cat([cl(d0), cl(a[..., 0, :]), cl(a[..., 1, :]) if k >= 2 else z, cl(a[..., 2, :]) if k >= 3 else z, oh], -1)
 
 
 class CT(nn.Module):
     def __init__(self, arm):
         super().__init__()
         self.arm = arm
+        self.register_buffer('off', torch.tensor(False))
         if arm == 'scalar':
             self.g = nn.Parameter(torch.ones(K))
         elif arm == 'fixed':
@@ -58,11 +66,13 @@ class CT(nn.Module):
         """Xn [B, 96], Rn [B, NC, 96], Vn [B, NC, 96], pi [B, NC], m [B, NC] bool -> yhat_n [B, 96] (and dhat [B, NC, K, P])."""
         B, NC = pi.shape
         rn = (pi[..., None] * Vn).sum(1)
+        if bool(self.off):
+            return (rn, torch.zeros(B, NC, K, P, device=rn.device)) if need_dhat else rn
         if self.arm == 'direct':
-            return self.net(Xn)
+            return self.net(cl(Xn))
         if self.arm == 'avg_full':
             Rb = (pi[..., None] * Rn).sum(1)
-            return rn + self.net(torch.cat([Xn, Rb, rn], -1))
+            return rn + self.net(cl(torch.cat([Xn, Rb, rn], -1)))
         a = torch.cat([Rn[..., -P:, None].transpose(-1, -2), Vn.reshape(B, NC, K, P)], -2)      # [B, NC, K+1, P]
         x0 = Xn[:, -P:]
         if self.arm == 'agg_mlp':
@@ -84,9 +94,9 @@ class CT(nn.Module):
             elif self.arm == 'fixed':
                 d = d @ self.A.T
             elif self.arm == 'dyn':
-                d = d + (self.net(a[:, :, k - 1]).view(B, NC, P, P) @ d[..., None])[..., 0]
+                d = d + (self.net(cl(a[:, :, k - 1])).view(B, NC, P, P) @ d[..., None])[..., 0]
             elif self.arm == 'lie':
-                d = (torch.linalg.matrix_exp(self.net(a[:, :, k - 1]).view(B, NC, P, P)) @ d[..., None])[..., 0]
+                d = (torch.linalg.matrix_exp(self.net(cl(a[:, :, k - 1])).view(B, NC, P, P)) @ d[..., None])[..., 0]
             elif self.arm == 'cand_mlp':
                 d = d0 + self.net(causal_inp(d0, a, k))
             out.append(d)

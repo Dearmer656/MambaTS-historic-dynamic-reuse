@@ -139,6 +139,15 @@ with torch.no_grad():
     V3 = A['Vn'].clone(); V3[..., 32:64] += 1.0                                          # change a_2: patches 1, 2 fixed
     _, dh3 = n(A['Xn'], A['Rn'], V3, pi, m, need_dhat=True)
     assert torch.allclose(dh[:, :, :2], dh3[:, :, :2], atol=1e-6) and (dh[:, :, 2] - dh3[:, :, 2]).abs().max() > 0
+# 'off' state returns r exactly (val selection of the no-correction state); network inputs are clipped, prediction path is not
+with torch.no_grad():
+    for an in ('dyn', 'cand_mlp', 'agg_mlp', 'avg_full', 'fixed'):
+        n = NETS[an]; n.off.fill_(True)
+        assert torch.equal(n(A['Xn'], A['Rn'], A['Vn'], pi, m), rn), an
+        n.off.fill_(False)
+    big = A['Rn'].clone(); big[..., -32:] += 1e4                                          # huge reference: identity correction keeps it
+    yi_big = CT('identity').to(dev)(A['Xn'], big, A['Vn'], pi, m)
+    assert torch.allclose(yi_big - rn, (((pi * m)[..., None] * (A['Xn'][:, -32:][:, None] - big[..., -32:])).sum(1)).repeat(1, 3), rtol=1e-4, atol=1e-2)
 # micro-batched gradient == full-batch gradient
 n = CT('dyn').to(dev)
 with torch.no_grad():

@@ -9,6 +9,11 @@ Fixed before any result of this stage was seen (2026-12-03):
      e = Y - r, c = prediction - r; effective correctable weight w = sum pi m; checkpoint; seed 0 (not Traffic) test predictions fp16.
      Candidate arms also: pi*m-weighted cosine and norm ratio of dhat_{j,k} vs the true candidate deviation Y_k - a_{j,k}, and the
      pi*m-weighted share of candidates whose true deviation grows (|Y_3 - a_3| > |delta_0|) (diagnostics only).
+  RECIPE CHANGE 2026-12-03 (user-approved plan A, decided on the Weather smoke + pat347/ct_diag.py, train/val only, no test seen):
+     Adam lr 1e-4 (was 1e-3), grad-norm clip 1 (was 10), network inputs clipped to +-10 (ct_model.INCLIP), and the best-val choice
+     also considers the initial state (epoch 0) and the no-correction state (prediction = r; not for 'direct'); the selected state
+     ('off' / 'init' / epoch k) is saved. Reason: smoke diverged (dyn train loss 542; Weather has 10% near-constant query windows at
+     the 0.01 sd floor, normalised candidate values up to ~800) and the identity start is worse than r on 62-92% of queries.
   implementation gate (run every time): arm 'zero' reproduces r elementwise; r from the metadata equals the PAT-347 cache test_r.
 usage: python -m pat347.ct_train DATASET ARM SEED [smoke]"""
 import os
@@ -22,7 +27,7 @@ from pat347 import ct_data as cd
 from pat347 import fc_official as fc
 from pat347.ct_model import CT
 
-H, BS_ORIG, LR, EPOCHS, PATIENCE, CLIP = 96, 32, 1e-3, 10, 3, 10.0
+H, BS_ORIG, LR, EPOCHS, PATIENCE, CLIP = 96, 32, 1e-4, 10, 3, 1.0
 MB = {'traffic': 256}                                                           # queries per micro-batch (memory)
 
 
@@ -118,9 +123,17 @@ def main(ds, arm, seed, smoke=False):
         opt = torch.optim.Adam(net.parameters(), lr=LR)
         g = torch.Generator().manual_seed(seed)
         no, C = len(O['train']), S.C
-        best_state, bad = None, 0
+        bad = 0
         v0 = float(evaluate(S, net, M['val'], pt, dev, mb)['mse'].mean())
-        print(f'  params {npar} | val MSE at init {v0:.5f}', flush=True)
+        best, best_state, chosen = v0, {k: x.detach().clone() for k, x in net.state_dict().items()}, 'init'
+        if arm != 'direct':
+            net.off.fill_(True)
+            voff = float(evaluate(S, net, M['val'], pt, dev, mb)['mse'].mean())
+            net.off.fill_(False)
+            if voff < best:
+                best, chosen = voff, 'off'
+                best_state = {k: x.detach().clone() for k, x in net.state_dict().items()}; best_state['off'] = torch.tensor(True, device=dev)
+        print(f'  params {npar} | val MSE at init {v0:.5f} | no-correction (r) {voff if arm != "direct" else float("nan"):.5f}', flush=True)
         for ep in range(1 if smoke else EPOCHS):
             net.train()
             perm = torch.randperm(no, generator=g)
@@ -141,18 +154,20 @@ def main(ds, arm, seed, smoke=False):
             curve.append((tl / nq, v))
             print(f'  epoch {ep + 1}: train {tl / nq:.5f} val {v:.5f} ({time.time() - tt0:.0f}s, peak mem {torch.cuda.max_memory_allocated() / 2 ** 30:.1f} GB)', flush=True)
             if v < best:
-                best, bad = v, 0
+                best, bad, chosen = v, 0, f'epoch{ep + 1}'
                 best_state = {k: x.detach().clone() for k, x in net.state_dict().items()}
             else:
                 bad += 1
                 if bad >= PATIENCE:
                     print('  early stopping', flush=True); break
         net.load_state_dict(best_state)
+        print(f'  selected state: {chosen} (val {best:.5f})', flush=True)
     else:
+        chosen = 'none'
         best = float(evaluate(S, net, M['val'], pt, dev, mb)['mse'].mean())
     train_s = time.time() - tt0
     if smoke:
-        print(f'SMOKE {ds} {arm}: params {npar} best val {best:.5f} train {train_s:.0f}s peak mem {torch.cuda.max_memory_allocated() / 2 ** 30:.1f} GB')
+        print(f'SMOKE {ds} {arm}: selected {chosen} | params {npar} best val {best:.5f} train {train_s:.0f}s peak mem {torch.cuda.max_memory_allocated() / 2 ** 30:.1f} GB')
         return
     ti = time.time()
     res = evaluate(S, net, M['test'], pt, dev, mb, full=True)
@@ -161,11 +176,11 @@ def main(ds, arm, seed, smoke=False):
     w = (M['test']['pi'] * M['test']['m']).sum(1).numpy()
     np.savez(f'{out}/{arm}_s{seed}.npz', mse=res['mse'], mae=res['mae'], g=res['g'], psse=res['psse'], w=w,
              **({'pred': res['pred']} if keep_pred else {}), curve=np.array(curve), best_val=best, params=npar, train_s=train_s,
-             infer_s=inf_s, peak_gb=torch.cuda.max_memory_allocated() / 2 ** 30, test_t=O['test'].numpy(), C=S.C, rkr_sha=sha,
+             infer_s=inf_s, chosen=chosen, peak_gb=torch.cuda.max_memory_allocated() / 2 ** 30, test_t=O['test'].numpy(), C=S.C, rkr_sha=sha,
              **{k: res[k] for k in ('cand_cos', 'cand_ratio', 'cand_grow') if k in res})
     torch.save(net.state_dict(), f'{out}/{arm}_s{seed}.pt')
     print(f'TEST {ds} {arm} seed {seed}: MSE {res["mse"].mean():.5f} MAE {res["mae"].mean():.5f} | mean g {res["g"].mean():+.5f} | '
-          f'best val {best:.5f} | params {npar} | train {train_s:.0f}s infer {inf_s:.0f}s' +
+          f'best val {best:.5f} ({chosen}) | params {npar} | train {train_s:.0f}s infer {inf_s:.0f}s' +
           (f' | cand cos {res["cand_cos"]:.3f} ratio {res["cand_ratio"]:.3f} grow {res["cand_grow"]:.3f}' if 'cand_cos' in res else ''), flush=True)
 
 
