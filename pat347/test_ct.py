@@ -6,7 +6,7 @@ import torch
 
 from pat347 import ct_data as cd
 from pat347 import fc_official as fc
-from pat347.ct_model import CT
+from pat347.ct_model import CT, cl
 
 dev, H = 'cuda', 96
 torch.manual_seed(0)
@@ -121,7 +121,7 @@ with torch.no_grad():
     # dyn: explicit A2 A1 A0 order (non-commutative)
     n = NETS['dyn']
     a = torch.cat([A['Rn'][..., -32:, None].transpose(-1, -2), A['Vn'].reshape(64, cd.NC, 3, 32)], -2)
-    G = [torch.eye(32, device=dev) + n.net(a[:, :, k]).view(64, cd.NC, 32, 32) for k in range(3)]
+    G = [torch.eye(32, device=dev) + n.net(cl(a[:, :, k])).view(64, cd.NC, 32, 32) for k in range(3)]
     d = d0
     for k in range(3):
         d = (G[k] @ d[..., None])[..., 0]
