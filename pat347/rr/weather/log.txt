@@ -1,0 +1,30 @@
+weather: C=21 rkr sha c69866a13af0 smoke=False
+  156/6300 queries (2s)
+  156/6300 queries (0s)
+units {"sigma": {"l": 1.1391292810440063, "cos": 0.012662832625210285, "e": 0.07963982969522476, "d1": 0.1011381447315216, "d2": 0.13003309071063995, "rec_rms": 0.07963982969522476, "rec_cos": 0.13340403139591217}, "units": {"d1": 11.263102403825044, "d2": 8.760303049159141, "rec_rms": 14.3035122677103, "rec_cos": 8.538941957933305}, "tol": {"cos": 0.012662832625210285, "l": 1.1391292810440063, "e": 0.07963982969522476}, "thr_dd1": 0.06268838047981262, "sha": "c69866a13af0", "n_train_origins": 300, "train_der": {"d1": {"mean": -0.005629916209727526, "frac_neg": 0.502063512802124, "frac_neg_origin": 0.550000011920929}, "d2": {"mean": -0.0007571350433863699, "frac_neg": 0.4893650710582733, "frac_neg_origin": 0.5233333110809326}, "rec_rms": {"mean": -0.00020122686692047864, "frac_neg": 0.5207936763763428, "frac_neg_origin": 0.5299999713897705}, "rec_cos": {"mean": -0.008051320910453796, "frac_neg": 0.4871428608894348, "frac_neg_origin": 0.5633333325386047}}, "train_pairs_n96": 713441}
+== val: 5175 origins x 21 channels
+  156/108675 queries (0s)
+  31356/108675 queries (7s)
+  62556/108675 queries (13s)
+  93756/108675 queries (19s)
+  r MSE 0.400086; null configs: {'d1': 0.40008638078494396, 'd2': 0.40008638078494396, 'rec_rms': 0.40008638078494396, 'rec_cos': 0.40008638078494396, 'shape_temp': 0.40008638078494396, 'glob_temp': 0.4000863811377261, 'fam_bias': 0.4000863811377261, 'd1_glob': 0.4000863811377261}
+== test: 10444 origins x 21 channels
+  156/219324 queries (0s)
+  31356/219324 queries (6s)
+  62556/219324 queries (12s)
+  93756/219324 queries (18s)
+  124956/219324 queries (24s)
+  156156/219324 queries (29s)
+  187356/219324 queries (35s)
+  218556/219324 queries (41s)
+  r MSE 0.153764; null configs: {'d1': 0.15376374102338505, 'd2': 0.15376374102338505, 'rec_rms': 0.15376374102338505, 'rec_cos': 0.15376374102338505, 'shape_temp': 0.15376374102338505, 'glob_temp': 0.15376374095121662, 'fam_bias': 0.15376374095121662, 'd1_glob': 0.15376374095121662}
+  null d1: max|pi' - pi| 1.5e-08 max|y - r| 3.6e-07
+  null d2: max|pi' - pi| 1.5e-08 max|y - r| 3.6e-07
+  null rec_rms: max|pi' - pi| 1.5e-08 max|y - r| 3.6e-07
+  null rec_cos: max|pi' - pi| 1.5e-08 max|y - r| 3.6e-07
+  null shape_temp: max|pi' - pi| 1.5e-08 max|y - r| 3.6e-07
+  null glob_temp: max|pi' - pi| 0.0e+00 max|y - r| 0.0e+00
+  null fam_bias: max|pi' - pi| 0.0e+00 max|y - r| 0.0e+00
+  null d1_glob: max|pi' - pi| 0.0e+00 max|y - r| 0.0e+00
+implementation gate: max|r - fc.memory_forecast| 0.00e+00
+done
