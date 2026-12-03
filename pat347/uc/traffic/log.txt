@@ -1,0 +1,19 @@
+traffic: C=862 sha c69866a13af0 hs=6 smoke=False | {"flat_frac": 0.01014089335081143, "net_hours": 1382, "hit_frac": 0.07088673569033721}
+  val local: 63463 queries, 13036 distinct events | train 284831
+  val network: 9756 queries, 2876 distinct events | train 132536
+  val calm: 67842 queries, 64454 distinct events | train -
+  512/258600 queries (1s)
+  51712/258600 queries (2s)
+  102912/258600 queries (3s)
+  154112/258600 queries (5s)
+  205312/258600 queries (6s)
+  256512/258600 queries (7s)
+  512/3000 queries (0s)
+  512/3000 queries (0s)
+units {"sigma_l": 3.049715518951416, "n_sigma_queries": 258600, "tol": {"cos": 0.06828426569700241, "l": 2.6539065837860107, "e": 0.18092428147792816, "end": 0.4705663323402405, "ph": 0.0675719827413559}, "thr_old64": 0.0, "n_train_event_queries": 3000, "train_matched_pairs": 414148, "sha": "c69866a13af0", "info": {"flat_frac": 0.01014089335081143, "net_hours": 1382, "hit_frac": 0.07088673569033721}, "cats": ["local", "network", "calm"]}
+== val: 141061 queries over 3 categories
+  512/141061 queries (1s)
+  51712/141061 queries (8s)
+  102912/141061 queries (15s)
+  null configs max |sse - sse_r| 0.00e+00
+done

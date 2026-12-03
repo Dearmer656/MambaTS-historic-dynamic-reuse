@@ -1,0 +1,12 @@
+weather: C=21 sha c69866a13af0 hs=32 smoke=True | excluded 0
+  val up: 2591 queries, 327 distinct events | train 18951
+  val down: 2295 queries, 322 distinct events | train 18539
+  val stable: 59048 queries, 3337 distinct events | train 398519
+  156/6300 queries (1s)
+  156/3000 queries (0s)
+  156/3000 queries (0s)
+units {"sigma_l": 1.1342973709106445, "n_sigma_queries": 624, "tol": {"cos": 0.03549215570092201, "l": 1.0948059558868408, "e": 0.13164401054382324, "end": 0.6598736643791199, "ph": 0.2545882761478424}, "thr_old64": 0.088226318359375, "n_train_event_queries": 3000, "train_matched_pairs": 14265, "sha": "c69866a13af0", "info": {"excluded": 0}, "cats": ["up", "down", "stable"]}
+== val: 63934 queries over 3 categories
+  156/63934 queries (3s)
+  null configs max |sse - sse_r| 0.00e+00
+done
