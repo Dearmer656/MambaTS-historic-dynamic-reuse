@@ -93,9 +93,11 @@ def meta(S, model, t, c, H):
 
 
 @torch.no_grad()
-def meta_split(S, model, o, H, bs=4096):
-    """metadata for every (origin, channel) of the origins o; flattened origin-major (index = i_origin * C + c); kept on the CPU."""
+def meta_split(S, model, o, H, bs=None):
+    """metadata for every (origin, channel) of the origins o; flattened origin-major (index = i_origin * C + c); kept on the CPU.
+    bs: queries per chunk, sized so the shape-cosine tensor [bs, pool ~ K + 500, 96] stays near 1 GB."""
     dev = S.X.device
+    bs = bs or max(32, int(2.5e8 // ((S.K + fc.Q_DIST) * fc.LQ)))
     tt, cc = torch.meshgrid(o.to(dev), torch.arange(S.C, device=dev), indexing='ij')
     tt, cc = tt.reshape(-1), cc.reshape(-1)
     out = {k: [] for k in ('s', 'pi', 'm', 'cos1')}
