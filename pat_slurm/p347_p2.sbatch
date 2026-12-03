@@ -11,6 +11,8 @@ cd /project/nlp-work5/hongyu-s/state_path_attn/OpenLTM_pat347
 echo "commit $(git rev-parse --short HEAD) stage $* host $(hostname) $(date)"
 S=$1; shift
 case $S in
+  direct)  export PYTHONPATH=/project/nlp-work5/hongyu-s/state_path_attn/_pylib:$PYTHONPATH; /cl/work5/hongyu-s/conda/envs/mamba_iso/bin/python -u -m pat347.p2_direct "$@" ;;
+  taskA)   /home/is/hongyu-s/miniconda3/bin/python3 -u pat347/p2_taskA.py ;;
   audit)   /home/is/hongyu-s/miniconda3/bin/python3 -u pat347/p2_tail_audit.py ;;
   confirm) /home/is/hongyu-s/miniconda3/bin/python3 -u pat347/p2_short_confirm.py ;;
   *)       export PYTHONPATH=/project/nlp-work5/hongyu-s/state_path_attn/_pylib:$PYTHONPATH
