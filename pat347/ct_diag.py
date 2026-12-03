@@ -15,7 +15,7 @@ rkr, _ = cd.load_rkr(H, dev)
 pt = cd.ptype(S, dev)
 for sp, o in (('train', cd.origins(S, 'train', H)[:3000]), ('val', cd.origins(S, 'val', H)[:500])):
     M = cd.meta_split(S, rkr, o, H)
-    stats = {k: [] for k in ('maxR', 'maxV', 'd0', 'wd0', 'sq', 'pimax', 'ident_gain', 'r_mse', 'id_mse')}
+    stats = {k: [] for k in ('maxR', 'maxV', 'd0', 'wd0', 'sq', 'pimax', 'r_mse', 'id_mse')}
     for i in range(0, len(M['t']), 2048):
         idx = torch.arange(i, min(len(M['t']), i + 2048))
         t, c, s = M['t'][idx].to(dev), M['c'][idx].to(dev), M['s'][idx].to(dev).long()
