@@ -15,5 +15,7 @@ export PATH=/cl/work5/hongyu-s/conda/envs/mamba_iso/bin:$PATH
 echo "commit $(git rev-parse --short HEAD) args $* host $(hostname) $(date)"
 case $1 in
   test) python -u -m pat347.test_rr ;;
+  uctest) python -u -m pat347.test_uc ;;
+  uc)   python -u -m pat347.uc "${@:2}" ;;
   run)  python -u -m pat347.rr "${@:2}" ;;
 esac
