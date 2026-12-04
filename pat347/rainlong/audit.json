@@ -1,0 +1,638 @@
+{
+ "meta": {
+  "files": {
+   "mpi_roof_2003b.csv": {
+    "rows": 5377,
+    "cols": 21
+   },
+   "mpi_roof_2004a.csv": {
+    "rows": 26208,
+    "cols": 21
+   },
+   "mpi_roof_2004b.csv": {
+    "rows": 26497,
+    "cols": 21
+   },
+   "mpi_roof_2005a.csv": {
+    "rows": 26065,
+    "cols": 21
+   },
+   "mpi_roof_2005b.csv": {
+    "rows": 26496,
+    "cols": 21
+   },
+   "mpi_roof_2006a.csv": {
+    "rows": 26064,
+    "cols": 21
+   },
+   "mpi_roof_2006b.csv": {
+    "rows": 26496,
+    "cols": 21
+   },
+   "mpi_roof_2007a.csv": {
+    "rows": 26064,
+    "cols": 21
+   },
+   "mpi_roof_2007b.csv": {
+    "rows": 26496,
+    "cols": 21
+   },
+   "mpi_roof_2008a.csv": {
+    "rows": 26208,
+    "cols": 22
+   },
+   "mpi_roof_2008b.csv": {
+    "rows": 26496,
+    "cols": 22
+   },
+   "mpi_roof_2009a.csv": {
+    "rows": 26064,
+    "cols": 22
+   },
+   "mpi_roof_2009b.csv": {
+    "rows": 26494,
+    "cols": 22
+   },
+   "mpi_roof_2010a.csv": {
+    "rows": 26208,
+    "cols": 22
+   },
+   "mpi_roof_2010b.csv": {
+    "rows": 26496,
+    "cols": 22
+   },
+   "mpi_roof_2011a.csv": {
+    "rows": 26064,
+    "cols": 22
+   },
+   "mpi_roof_2011b.csv": {
+    "rows": 26496,
+    "cols": 22
+   },
+   "mpi_roof_2012a.csv": {
+    "rows": 26208,
+    "cols": 22
+   },
+   "mpi_roof_2012b.csv": {
+    "rows": 26496,
+    "cols": 22
+   },
+   "mpi_roof_2013a.csv": {
+    "rows": 26063,
+    "cols": 22
+   },
+   "mpi_roof_2013b.csv": {
+    "rows": 26496,
+    "cols": 22
+   },
+   "mpi_roof_2014a.csv": {
+    "rows": 26247,
+    "cols": 22
+   },
+   "mpi_roof_2014b.csv": {
+    "rows": 26400,
+    "cols": 22
+   },
+   "mpi_roof_2015a.csv": {
+    "rows": 26064,
+    "cols": 22
+   },
+   "mpi_roof_2015b.csv": {
+    "rows": 26496,
+    "cols": 22
+   },
+   "mpi_roof_2016a.csv": {
+    "rows": 26208,
+    "cols": 22
+   },
+   "mpi_roof_2016b.csv": {
+    "rows": 26051,
+    "cols": 22
+   },
+   "mpi_roof_2017a.csv": {
+    "rows": 26064,
+    "cols": 22
+   },
+   "mpi_roof_2017b.csv": {
+    "rows": 26496,
+    "cols": 22
+   },
+   "mpi_roof_2018a.csv": {
+    "rows": 26064,
+    "cols": 22
+   },
+   "mpi_roof_2018b.csv": {
+    "rows": 26453,
+    "cols": 22
+   },
+   "mpi_roof_2019a.csv": {
+    "rows": 26064,
+    "cols": 22
+   },
+   "mpi_roof_2019b.csv": {
+    "rows": 26496,
+    "cols": 22
+   },
+   "mpi_roof_2020a.csv": {
+    "rows": 26200,
+    "cols": 22
+   },
+   "mpi_roof_2020b.csv": {
+    "rows": 26496,
+    "cols": 22
+   },
+   "mpi_roof_2021a.csv": {
+    "rows": 26064,
+    "cols": 22
+   },
+   "mpi_roof_2021b.csv": {
+    "rows": 26496,
+    "cols": 22
+   },
+   "mpi_roof_2022a.csv": {
+    "rows": 26070,
+    "cols": 22
+   },
+   "mpi_roof_2022b.csv": {
+    "rows": 26415,
+    "cols": 22
+   },
+   "mpi_roof_2023a.csv": {
+    "rows": 26061,
+    "cols": 22
+   },
+   "mpi_roof_2023b.csv": {
+    "rows": 26639,
+    "cols": 22
+   },
+   "mpi_roof_2024.csv": {
+    "rows": 52704,
+    "cols": 22
+   },
+   "mpi_roof_2025.csv": {
+    "rows": 52560,
+    "cols": 22
+   }
+  },
+  "exact_dup_rows": 478,
+  "conflicting_dup_timestamps": 0,
+  "offgrid_rows": 0,
+  "grid": [
+   "2003-11-24 16:00:00",
+   "2026-01-01 00:00:00",
+   1162561
+  ]
+ },
+ "years": {
+  "2003": {
+   "grid_rows": 5376,
+   "missing_rows": 0,
+   "sentinel": {},
+   "nan_partial": {},
+   "rain_neg": 0,
+   "wet_frac": 0.019717261904761904,
+   "total_mm": 18.8,
+   "rain_max": 1.5,
+   "rain_min_pos": 0.1,
+   "rain_on_0p1_grid": 1.0,
+   "raining_max": 600.0,
+   "raining_pos_frac": 0.06938244047619048,
+   "rain_pos_raining0": 17,
+   "rain0_raining_pos": 284,
+   "events": 21,
+   "events_ge1mm": 7
+  },
+  "2004": {
+   "grid_rows": 52704,
+   "missing_rows": 0,
+   "sentinel": {},
+   "nan_partial": {},
+   "rain_neg": 0,
+   "wet_frac": 0.033697632058287796,
+   "total_mm": 434.70000000000005,
+   "rain_max": 9.6,
+   "rain_min_pos": 0.1,
+   "rain_on_0p1_grid": 1.0,
+   "raining_max": 600.0,
+   "raining_pos_frac": 0.12116727383120826,
+   "rain_pos_raining0": 67,
+   "rain0_raining_pos": 4677,
+   "events": 331,
+   "events_ge1mm": 90
+  },
+  "2005": {
+   "grid_rows": 52560,
+   "missing_rows": 0,
+   "sentinel": {},
+   "nan_partial": {},
+   "rain_neg": 0,
+   "wet_frac": 0.03493150684931507,
+   "total_mm": 428.4000000000001,
+   "rain_max": 13.1,
+   "rain_min_pos": 0.1,
+   "rain_on_0p1_grid": 1.0,
+   "raining_max": 600.0,
+   "raining_pos_frac": 0.15869482496194826,
+   "rain_pos_raining0": 64,
+   "rain0_raining_pos": 6569,
+   "events": 335,
+   "events_ge1mm": 92
+  },
+  "2006": {
+   "grid_rows": 52560,
+   "missing_rows": 0,
+   "sentinel": {
+    "wv (m/s)": 201,
+    "wd (deg)": 201
+   },
+   "nan_partial": {},
+   "rain_neg": 0,
+   "wet_frac": 0.035464231354642314,
+   "total_mm": 519.0,
+   "rain_max": 9.8,
+   "rain_min_pos": 0.1,
+   "rain_on_0p1_grid": 1.0,
+   "raining_max": 600.0,
+   "raining_pos_frac": 0.14353120243531203,
+   "rain_pos_raining0": 109,
+   "rain0_raining_pos": 5789,
+   "events": 324,
+   "events_ge1mm": 109
+  },
+  "2007": {
+   "grid_rows": 52560,
+   "missing_rows": 0,
+   "sentinel": {
+    "rain (mm)": 548,
+    "raining (s)": 549,
+    "p (mbar)": 548,
+    "T (degC)": 548,
+    "Tdew (degC)": 548,
+    "rh (%)": 548,
+    "wv (m/s)": 548,
+    "wd (deg)": 548
+   },
+   "nan_partial": {},
+   "rain_neg": 0,
+   "wet_frac": 0.04412443282319465,
+   "total_mm": 695.7,
+   "rain_max": 8.0,
+   "rain_min_pos": 0.1,
+   "rain_on_0p1_grid": 1.0,
+   "raining_max": 600.0,
+   "raining_pos_frac": 0.1456422679817731,
+   "rain_pos_raining0": 66,
+   "rain0_raining_pos": 5346,
+   "events": 340,
+   "events_ge1mm": 121
+  },
+  "2008": {
+   "grid_rows": 52704,
+   "missing_rows": 0,
+   "sentinel": {},
+   "nan_partial": {},
+   "rain_neg": 0,
+   "wet_frac": 0.03927595628415301,
+   "total_mm": 468.90000000000003,
+   "rain_max": 8.6,
+   "rain_min_pos": 0.1,
+   "rain_on_0p1_grid": 1.0,
+   "raining_max": 600.0,
+   "raining_pos_frac": 0.13507513661202186,
+   "rain_pos_raining0": 53,
+   "rain0_raining_pos": 5102,
+   "events": 300,
+   "events_ge1mm": 108
+  },
+  "2009": {
+   "grid_rows": 52560,
+   "missing_rows": 2,
+   "sentinel": {},
+   "nan_partial": {},
+   "rain_neg": 0,
+   "wet_frac": 0.04613950302522927,
+   "total_mm": 581.4000000000001,
+   "rain_max": 14.0,
+   "rain_min_pos": 0.1,
+   "rain_on_0p1_grid": 1.0,
+   "raining_max": 600.0,
+   "raining_pos_frac": 0.1453632177784543,
+   "rain_pos_raining0": 50,
+   "rain0_raining_pos": 5265,
+   "events": 311,
+   "events_ge1mm": 110
+  },
+  "2010": {
+   "grid_rows": 52560,
+   "missing_rows": 0,
+   "sentinel": {},
+   "nan_partial": {},
+   "rain_neg": 0,
+   "wet_frac": 0.05703957382039574,
+   "total_mm": 668.5999999999999,
+   "rain_max": 5.8,
+   "rain_min_pos": 0.1,
+   "rain_on_0p1_grid": 1.0,
+   "raining_max": 600.0,
+   "raining_pos_frac": 0.24895357686453576,
+   "rain_pos_raining0": 78,
+   "rain0_raining_pos": 10165,
+   "events": 326,
+   "events_ge1mm": 120
+  },
+  "2011": {
+   "grid_rows": 52560,
+   "missing_rows": 0,
+   "sentinel": {},
+   "nan_partial": {},
+   "rain_neg": 0,
+   "wet_frac": 0.02711187214611872,
+   "total_mm": 446.6,
+   "rain_max": 6.6,
+   "rain_min_pos": 0.1,
+   "rain_on_0p1_grid": 1.0,
+   "raining_max": 600.0,
+   "raining_pos_frac": 0.06731354642313546,
+   "rain_pos_raining0": 101,
+   "rain0_raining_pos": 2214,
+   "events": 248,
+   "events_ge1mm": 82
+  },
+  "2012": {
+   "grid_rows": 52704,
+   "missing_rows": 0,
+   "sentinel": {},
+   "nan_partial": {},
+   "rain_neg": 0,
+   "wet_frac": 0.037625227686703094,
+   "total_mm": 454.80000000000007,
+   "rain_max": 9.1,
+   "rain_min_pos": 0.1,
+   "rain_on_0p1_grid": 1.0,
+   "raining_max": 600.0,
+   "raining_pos_frac": 0.08598967820279296,
+   "rain_pos_raining0": 98,
+   "rain0_raining_pos": 2647,
+   "events": 290,
+   "events_ge1mm": 101
+  },
+  "2013": {
+   "grid_rows": 52560,
+   "missing_rows": 1,
+   "sentinel": {
+    "raining (s)": 1
+   },
+   "nan_partial": {},
+   "rain_neg": 0,
+   "wet_frac": 0.04328468958694039,
+   "total_mm": 558.8000000000001,
+   "rain_max": 10.0,
+   "rain_min_pos": 0.1,
+   "rain_on_0p1_grid": 1.0,
+   "raining_max": 600.0,
+   "raining_pos_frac": 0.11387419612618441,
+   "rain_pos_raining0": 108,
+   "rain0_raining_pos": 3818,
+   "events": 286,
+   "events_ge1mm": 104
+  },
+  "2014": {
+   "grid_rows": 52560,
+   "missing_rows": 96,
+   "sentinel": {},
+   "nan_partial": {},
+   "rain_neg": 0,
+   "wet_frac": 0.032326928941750536,
+   "total_mm": 525.9,
+   "rain_max": 11.2,
+   "rain_min_pos": 0.1,
+   "rain_on_0p1_grid": 1.0,
+   "raining_max": 600.0,
+   "raining_pos_frac": 0.07008615431534004,
+   "rain_pos_raining0": 109,
+   "rain0_raining_pos": 2090,
+   "events": 266,
+   "events_ge1mm": 94
+  },
+  "2015": {
+   "grid_rows": 52560,
+   "missing_rows": 0,
+   "sentinel": {
+    "wv (m/s)": 18
+   },
+   "nan_partial": {},
+   "rain_neg": 0,
+   "wet_frac": 0.024961948249619482,
+   "total_mm": 367.90000000000003,
+   "rain_max": 11.6,
+   "rain_min_pos": 0.1,
+   "rain_on_0p1_grid": 1.0,
+   "raining_max": 600.0,
+   "raining_pos_frac": 0.06866438356164384,
+   "rain_pos_raining0": 70,
+   "rain0_raining_pos": 2367,
+   "events": 244,
+   "events_ge1mm": 78
+  },
+  "2016": {
+   "grid_rows": 52704,
+   "missing_rows": 445,
+   "sentinel": {},
+   "nan_partial": {},
+   "rain_neg": 0,
+   "wet_frac": 0.03231979180619606,
+   "total_mm": 449.6,
+   "rain_max": 8.6,
+   "rain_min_pos": 0.1,
+   "rain_on_0p1_grid": 1.0,
+   "raining_max": 600.0,
+   "raining_pos_frac": 0.08006276430854016,
+   "rain_pos_raining0": 95,
+   "rain0_raining_pos": 2590,
+   "events": 281,
+   "events_ge1mm": 92
+  },
+  "2017": {
+   "grid_rows": 52560,
+   "missing_rows": 0,
+   "sentinel": {},
+   "nan_partial": {},
+   "rain_neg": 0,
+   "wet_frac": 0.03517884322678843,
+   "total_mm": 535.4,
+   "rain_max": 9.1,
+   "rain_min_pos": 0.1,
+   "rain_on_0p1_grid": 1.0,
+   "raining_max": 600.0,
+   "raining_pos_frac": 0.09050608828006089,
+   "rain_pos_raining0": 135,
+   "rain0_raining_pos": 3043,
+   "events": 312,
+   "events_ge1mm": 111
+  },
+  "2018": {
+   "grid_rows": 52560,
+   "missing_rows": 43,
+   "sentinel": {},
+   "nan_partial": {},
+   "rain_neg": 0,
+   "wet_frac": 0.02138355199268808,
+   "total_mm": 298.79999999999995,
+   "rain_max": 13.7,
+   "rain_min_pos": 0.1,
+   "rain_on_0p1_grid": 1.0,
+   "raining_max": 600.0,
+   "raining_pos_frac": 0.06388407563265229,
+   "rain_pos_raining0": 63,
+   "rain0_raining_pos": 2295,
+   "events": 210,
+   "events_ge1mm": 70
+  },
+  "2019": {
+   "grid_rows": 52560,
+   "missing_rows": 0,
+   "sentinel": {},
+   "nan_partial": {},
+   "rain_neg": 0,
+   "wet_frac": 0.026579147640791476,
+   "total_mm": 359.4,
+   "rain_max": 8.4,
+   "rain_min_pos": 0.1,
+   "rain_on_0p1_grid": 1.0,
+   "raining_max": 600.0,
+   "raining_pos_frac": 0.07418188736681887,
+   "rain_pos_raining0": 87,
+   "rain0_raining_pos": 2589,
+   "events": 236,
+   "events_ge1mm": 81
+  },
+  "2020": {
+   "grid_rows": 52704,
+   "missing_rows": 9,
+   "sentinel": {
+    "wv (m/s)": 1
+   },
+   "nan_partial": {},
+   "rain_neg": 0,
+   "wet_frac": 0.03626530031312269,
+   "total_mm": 620.4,
+   "rain_max": 11.2,
+   "rain_min_pos": 0.1,
+   "rain_on_0p1_grid": 1.0,
+   "raining_max": 600.0,
+   "raining_pos_frac": 0.06414270803681564,
+   "rain_pos_raining0": 173,
+   "rain0_raining_pos": 1642,
+   "events": 258,
+   "events_ge1mm": 99
+  },
+  "2021": {
+   "grid_rows": 52560,
+   "missing_rows": 0,
+   "sentinel": {},
+   "nan_partial": {},
+   "rain_neg": 0,
+   "wet_frac": 0.035540334855403345,
+   "total_mm": 580.4,
+   "rain_max": 18.9,
+   "rain_min_pos": 0.1,
+   "rain_on_0p1_grid": 1.0,
+   "raining_max": 600.0,
+   "raining_pos_frac": 0.09248477929984779,
+   "rain_pos_raining0": 102,
+   "rain0_raining_pos": 3095,
+   "events": 249,
+   "events_ge1mm": 100
+  },
+  "2022": {
+   "grid_rows": 52560,
+   "missing_rows": 82,
+   "sentinel": {},
+   "nan_partial": {},
+   "rain_neg": 0,
+   "wet_frac": 0.029307519341438316,
+   "total_mm": 448.5,
+   "rain_max": 19.2,
+   "rain_min_pos": 0.1,
+   "rain_on_0p1_grid": 1.0,
+   "raining_max": 600.0,
+   "raining_pos_frac": 0.07254468539197378,
+   "rain_pos_raining0": 105,
+   "rain0_raining_pos": 2374,
+   "events": 285,
+   "events_ge1mm": 92
+  },
+  "2023": {
+   "grid_rows": 52560,
+   "missing_rows": 3,
+   "sentinel": {},
+   "nan_partial": {},
+   "rain_neg": 0,
+   "wet_frac": 0.04593108434651902,
+   "total_mm": 570.1,
+   "rain_max": 8.6,
+   "rain_min_pos": 0.1,
+   "rain_on_0p1_grid": 1.0,
+   "raining_max": 600.0,
+   "raining_pos_frac": 0.10040527427364576,
+   "rain_pos_raining0": 129,
+   "rain0_raining_pos": 2992,
+   "events": 353,
+   "events_ge1mm": 129
+  },
+  "2024": {
+   "grid_rows": 52704,
+   "missing_rows": 0,
+   "sentinel": {},
+   "nan_partial": {},
+   "rain_neg": 0,
+   "wet_frac": 0.03726472374013358,
+   "total_mm": 519.6,
+   "rain_max": 9.8,
+   "rain_min_pos": 0.1,
+   "rain_on_0p1_grid": 1.0,
+   "raining_max": 600.0,
+   "raining_pos_frac": 0.076578627808136,
+   "rain_pos_raining0": 130,
+   "rain0_raining_pos": 2202,
+   "events": 312,
+   "events_ge1mm": 116
+  },
+  "2025": {
+   "grid_rows": 52560,
+   "missing_rows": 0,
+   "sentinel": {},
+   "nan_partial": {},
+   "rain_neg": 0,
+   "wet_frac": 0.0292427701674277,
+   "total_mm": 416.0,
+   "rain_max": 7.6,
+   "rain_min_pos": 0.1,
+   "rain_on_0p1_grid": 1.0,
+   "raining_max": 600.0,
+   "raining_pos_frac": 0.06352739726027397,
+   "rain_pos_raining0": 91,
+   "rain0_raining_pos": 1893,
+   "events": 252,
+   "events_ge1mm": 82
+  },
+  "2026": {
+   "grid_rows": 1,
+   "missing_rows": 0,
+   "sentinel": {},
+   "nan_partial": {},
+   "rain_neg": 0,
+   "wet_frac": 0.0,
+   "total_mm": 0.0,
+   "rain_max": 0.0,
+   "rain_min_pos": null,
+   "rain_on_0p1_grid": null,
+   "raining_max": 0.0,
+   "raining_pos_frac": 0.0,
+   "rain_pos_raining0": 0,
+   "rain0_raining_pos": 0,
+   "events": 0,
+   "events_ge1mm": 0
+  }
+ }
+}
