@@ -1,0 +1,20 @@
+srun: job 84413 queued and waiting for resources
+srun: job 84413 has been allocated resources
+origins {'train': 36726, 'val': 5217, 'test': 10486} block 48 slices {'all': 5217, 'dry': 4561, 'wet': 656, 'started': 145, 'continuing': 511}
+  H6 rain:recent done (59s)
+  H6 rain:ordered done (116s)
+  H6 rain:shuffled done (177s)
+  H6 rain:summary done (234s)
+  H6 multi:recent done (291s)
+  H6 multi:ordered done (357s)
+  H6 multi:shuffled done (426s)
+  H6 multi:summary done (483s)
+  H18 rain:recent done (542s)
+  H18 rain:ordered done (599s)
+  H18 rain:shuffled done (660s)
+  H18 rain:summary done (716s)
+  H18 multi:recent done (773s)
+  H18 multi:ordered done (840s)
+  H18 multi:shuffled done (910s)
+  H18 multi:summary done (968s)
+{"rain": false, "multi": false}
