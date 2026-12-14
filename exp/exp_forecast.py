@@ -231,6 +231,11 @@ class Exp_Forecast(Exp_Basic):
         test_steps = len(test_loader)
         iter_count = 0
         self.model.eval()
+        fox_dump = None
+        fox_layers = [m for m in self.model.modules() if hasattr(m, 'last_logf')]
+        if os.environ.get('PAT317_FOXDUMP') and fox_layers:
+            fox_dump = {'logf': [], 'idx': []}
+            fox_stride = int(os.environ.get('PAT317_FOXDUMP_STRIDE', '1'))
         with torch.no_grad():
             for i, (batch_x, batch_y, batch_x_mark, batch_y_mark) in enumerate(test_loader):
                 iter_count += 1
@@ -248,6 +253,10 @@ class Exp_Forecast(Exp_Basic):
                     if len(pred_y) != 0:
                         batch_x = torch.cat([batch_x[:, self.args.input_token_len:, :], pred_y[-1]], dim=1)
                     outputs = self.model(batch_x, batch_x_mark, batch_y_mark)
+                    if j == 0 and fox_dump is not None:                # PAT-317 FoX: log f of every TimeAttention layer on the real input
+                        keep = (torch.arange(batch_x.shape[0]) + i * test_loader.batch_size) % fox_stride == 0
+                        fox_dump['logf'].append(torch.stack([m.last_logf for m in fox_layers], 1).cpu()[keep])   # B, layers, H, C*N
+                        fox_dump['idx'].append((torch.arange(batch_x.shape[0]) + i * test_loader.batch_size)[keep])
                     pred_y.append(outputs[:, -self.args.output_token_len:, :])
                 pred_y = torch.cat(pred_y, dim=1)
                 if dis != 0:
@@ -277,6 +286,11 @@ class Exp_Forecast(Exp_Basic):
                     visual(gt, pd, os.path.join(dir_path, f'{i}.pdf'))
 
         preds = torch.cat(preds, dim=0).numpy()
+        if fox_dump is not None:                                       # sample k = test row border1 + k (loader unshuffled)
+            lf = torch.cat(fox_dump['logf'], 0)
+            np.savez_compressed(os.environ['PAT317_FOXDUMP'], logf=lf.numpy().astype(np.float32), idx=torch.cat(fox_dump['idx']).numpy(), n_vars=test_data.n_var,
+                                input_token_len=self.args.input_token_len, seq_len=self.args.test_seq_len)
+            print('fox dump', os.environ['PAT317_FOXDUMP'], tuple(lf.shape))
         trues = torch.cat(trues, dim=0).numpy()
         print('preds shape:', preds.shape)
         print('trues shape:', trues.shape)

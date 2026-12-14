@@ -57,17 +57,35 @@ def path_scores(q, k, w, beta, n_vars, n_tokens):
     return S.reshape(B, H, L, L)
 
 
+def fox_bias(logf, n_vars, n_tokens):
+    """FoX decay bias sum_{s=j+1}^{i} log f_{c',s} along the key variable c''s own token stream (same convention as path_scores).
+    logf (B H C*N) in Timer-XL's variable-major token order. Returns (B H C*N C*N); entries with key time > query time are 0."""
+    B, H, L = logf.shape
+    C, N = n_vars, n_tokens
+    D = torch.cumsum(logf.reshape(B, H, C, N), -1)                         # D[c', t] = sum_{s<=t} log f_{c',s}
+    Di = D.permute(0, 1, 3, 2)[:, :, None, :, :, None]                    # (B H 1 N_i C' 1): D[c', i]
+    Dj = D[:, :, None, None, :, :]                                         # (B H 1 1 C' N_j): D[c', j]
+    bias = Di - Dj                                                         # (B H 1 N_i C' N_j)
+    causal = torch.ones(N, N, dtype=torch.bool, device=logf.device).tril()  # j <= i
+    bias = bias * causal[:, None, :].to(bias.dtype)
+    return bias.expand(B, H, C, N, C, N).reshape(B, H, L, L)
+
+
 class TimeAttention(nn.Module):
     def __init__(self, mask_flag=True, scale=None, attention_dropout=0.1, output_attention=False, d_model=512, num_heads=8, max_len=100, covariate=False, flash_attention=False, pos='rope'):
         super(TimeAttention, self).__init__()
-        assert pos in ('rope', 'nope', 'path', 'rope_path')
+        assert pos in ('rope', 'nope', 'path', 'rope_path', 'fox')
         self.pos = pos
-        self.needs_x = 'path' in pos
-        if self.needs_x:                                                   # PaTH: w_t, beta_t from the key token's layer input
+        self.needs_x = 'path' in pos or pos == 'fox'
+        if self.needs_x:
             assert not flash_attention
             self.num_heads = num_heads
+        if 'path' in pos:                                                  # PaTH: w_t, beta_t from the key token's layer input
             self.w_proj = nn.Linear(d_model, d_model)
             self.beta_proj = nn.Linear(d_model, num_heads)
+        if pos == 'fox':                                                    # FoX (NoPE + forget gate); (Lin et al., ICLR 2025): f_t = sigmoid(W_f x_t + b) per head
+            self.fgate_proj = nn.Linear(d_model, num_heads)
+            self.last_logf = None
         self.scale = scale
         self.mask_flag = mask_flag
         self.output_attention = output_attention
@@ -119,15 +137,19 @@ class TimeAttention(nn.Module):
             V = torch.nn.functional.scaled_dot_product_attention(
                 queries, keys, values, attn_mask)
         else:
-            if self.needs_x:
+            if 'path' in self.pos:
                 w = nn.functional.normalize(self.w_proj(x).view(B, S, H, E), dim=-1).permute(0, 2, 1, 3)
                 beta = 2 * torch.sigmoid(self.beta_proj(x)).permute(0, 2, 1)
                 scores = path_scores(queries, keys, w, beta, n_vars, n_tokens)
             else:
                 scores = torch.einsum("bhle,bhse->bhls", queries, keys)
             scores += attn_mask
-            
-            A = self.dropout(torch.softmax(scale * scores, dim=-1))
+            logits = scale * scores
+            if self.pos == 'fox':
+                logf = nn.functional.logsigmoid(self.fgate_proj(x)).permute(0, 2, 1)         # B H C*N, log f_t <= 0
+                self.last_logf = logf.detach()
+                logits = logits + fox_bias(logf, n_vars, n_tokens)
+            A = self.dropout(torch.softmax(logits, dim=-1))
             V = torch.einsum("bhls,bshd->blhd", A, values)
 
         if self.output_attention:
