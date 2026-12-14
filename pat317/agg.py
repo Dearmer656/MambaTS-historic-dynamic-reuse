@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
-DS, CFGS, ARMS, SEEDS, HS = ('E1', 'E2', 'W'), ('a', 'b'), ('rope', 'nope', 'path', 'rope_path'), (2021, 2022, 2023), (96, 192, 336, 720)
+DS, CFGS, ARMS, SEEDS, HS = ('E1', 'E2', 'W'), ('a', 'b'), ('rope', 'nope', 'path', 'rope_path', 'fox'), (2021, 2022, 2023), (96, 192, 336, 720)
 PAPER = {'E1': (.364, .405, .427, .439), 'W': (.157, .206, .259, .337)}              # Timer-XL Table 10, lookback 672
 
 
@@ -50,7 +50,9 @@ def main():
                       + ' '.join(f'{x.mean():.4f}' for x in v))
             if c == 'a' and D in PAPER:
                 print(f'{D} paper     H ' + '/'.join(f'{x:.3f}' for x in PAPER[D]) + f' | avg {np.mean(PAPER[D]):.4f}')
-        for k, (x, y) in {'K1 path<rope': ('path', 'rope'), 'K2 path<nope': ('path', 'nope'), 'K3 rope_path<rope': ('rope_path', 'rope')}.items():
+        for k, (x, y) in {'K1 path<rope': ('path', 'rope'), 'K2 path<nope': ('path', 'nope'), 'K3 rope_path<rope': ('rope_path', 'rope'),
+                         'F1 fox<rope': ('fox', 'rope'), 'F2 fox<nope': ('fox', 'nope'), 'F3 fox<path': ('fox', 'path'),
+                         'F3r path<fox': ('path', 'fox')}.items():
             wins, line = 0, []
             for D in DS:
                 ok = [(D, c, x, s) in R and (D, c, y, s) in R for s in SEEDS]
