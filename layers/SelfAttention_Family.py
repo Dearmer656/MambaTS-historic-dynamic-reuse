@@ -71,13 +71,22 @@ def fox_bias(logf, n_vars, n_tokens):
     return bias.expand(B, H, C, N, C, N).reshape(B, H, L, L)
 
 
+LAG_MAX = 28
+
+
+def lag_logits(g, n_vars, n_tokens):
+    t = torch.arange(n_tokens, device=g.device)
+    lag = (t[:, None] - t[None]).clamp(min=0).repeat(n_vars, n_vars)
+    return g.gather(-1, lag.expand(*g.shape[:2], -1, -1))
+
+
 class TimeAttention(nn.Module):
     def __init__(self, mask_flag=True, scale=None, attention_dropout=0.1, output_attention=False, d_model=512, num_heads=8, max_len=100, covariate=False, flash_attention=False, pos='rope'):
         super(TimeAttention, self).__init__()
-        assert pos in ('rope', 'nope', 'path', 'rope_path', 'fox')
+        assert pos in ('rope', 'nope', 'path', 'rope_path', 'fox', 'qklagb', 'qklagh')
         self.pos = pos
-        self.needs_x = 'path' in pos or pos == 'fox'
-        if self.needs_x:
+        self.needs_x = 'path' in pos or pos in ('fox', 'qklagh')
+        if self.needs_x or pos == 'qklagb':
             assert not flash_attention
             self.num_heads = num_heads
         if 'path' in pos:                                                  # PaTH: w_t, beta_t from the key token's layer input
@@ -86,6 +95,9 @@ class TimeAttention(nn.Module):
         if pos == 'fox':                                                    # FoX (NoPE + forget gate); (Lin et al., ICLR 2025): f_t = sigmoid(W_f x_t + b) per head
             self.fgate_proj = nn.Linear(d_model, num_heads)
             self.last_logf = None
+        if 'qklag' in pos:
+            self.lag_b = nn.Parameter(torch.zeros(num_heads, LAG_MAX))
+            self.lag_w = nn.Parameter(torch.zeros(num_heads * LAG_MAX, d_model)) if pos == 'qklagh' else None
         self.scale = scale
         self.mask_flag = mask_flag
         self.output_attention = output_attention
@@ -145,6 +157,11 @@ class TimeAttention(nn.Module):
                 scores = torch.einsum("bhle,bhse->bhls", queries, keys)
             scores += attn_mask
             logits = scale * scores
+            if 'qklag' in self.pos:
+                g = (sqrt(H * E) * self.lag_b)[None, :, None].expand(B, H, L, LAG_MAX)
+                if self.lag_w is not None:
+                    g = g + nn.functional.linear(x, self.lag_w).view(B, L, H, LAG_MAX).permute(0, 2, 1, 3)
+                logits = logits + lag_logits(g, n_vars, n_tokens)
             if self.pos == 'fox':
                 logf = nn.functional.logsigmoid(self.fgate_proj(x)).permute(0, 2, 1)         # B H C*N, log f_t <= 0
                 self.last_logf = logf.detach()
